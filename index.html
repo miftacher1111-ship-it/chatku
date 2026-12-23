@@ -67,6 +67,11 @@ header .ikon{background:#ffffff2e}
 .msg.stiker .stk{width:120px;transform:rotate(-3deg)}.msg.stiker span{font-size:58px}.msg.stiker b{font-size:14px}
 .teman{display:flex;align-items:center;gap:10px;width:100%;padding:8px 0;text-align:left;border-top:1px solid var(--garis)}
 .av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;flex:none}
+.baris{display:flex;gap:24px;margin-top:20px}
+.bulat{width:68px;height:68px;border-radius:50%;font-size:28px;color:#fff;background:#ffffff26}
+.merah{background:#e5484d}.hijau{background:#2fb36b}
+#rekam.aktif{background:#e5484d;color:#fff}
+.msg audio{display:block;width:220px;max-width:100%}
 </style>
 </head>
 <body>
@@ -74,7 +79,7 @@ header .ikon{background:#ffffff2e}
   <section id="masuk">
     <div class="logo grad">💬</div>
     <h1>Chatku</h1>
-    <p class="kecil">Ngobrol langsung berdua: teks, gambar, dan stiker</p>
+    <p class="kecil">Ngobrol langsung berdua: teks, gambar, stiker, dan suara</p>
     <div class="kartu">
       <input id="nama" placeholder="Nama kamu" maxlength="20" autocomplete="off">
       <span class="kecil">Kode kamu (kirim ke teman)</span>
@@ -94,6 +99,7 @@ header .ikon{background:#ffffff2e}
       <button class="ikon" id="keluar" aria-label="Keluar">←</button>
       <div id="avatar">T</div>
       <div class="info"><b id="lawan">Teman</b><small id="ket">Online</small></div>
+      <button class="ikon" id="telepon" aria-label="Telepon suara">📞</button>
     </header>
     <div id="pesan"></div>
     <div id="emoji" hidden></div>
@@ -104,11 +110,21 @@ header .ikon{background:#ffffff2e}
       <button class="ikon" id="bukaGambar" aria-label="Kirim gambar">🖼️</button>
       <input type="file" id="berkas" accept="image/*" hidden>
       <input id="teks" placeholder="Tulis pesan…" maxlength="4000" autocomplete="off">
+      <button class="ikon" id="rekam" aria-label="Rekam pesan suara">🎤</button>
       <button class="ikon grad" id="kirim" aria-label="Kirim">➤</button>
     </footer>
   </section>
 </div>
 
+<div class="lapis" id="panggilan" hidden>
+  <div class="logo grad">📞</div><h2 id="namaTelp"></h2><p id="statusTelp"></p>
+  <div class="baris">
+    <button class="bulat hijau" id="angkat" aria-label="Angkat">📞</button>
+    <button class="bulat" id="bisu" aria-label="Bisukan mikrofon">🎙️</button>
+    <button class="bulat merah" id="tutup" aria-label="Tutup">✖</button>
+  </div>
+</div>
+<audio id="suara" autoplay></audio>
 <div class="lapis" id="zoom" hidden><img alt="Gambar diperbesar"></div>
 <div id="toast" hidden></div>
 
@@ -116,6 +132,7 @@ header .ikon{background:#ffffff2e}
 <script>
 const $ = id => document.getElementById(id);
 const PREFIX = 'chatku-app-';
+let panggil, masukCall, aliran, waktuTelp, mulaiTelp, perekam, batasRekam, mintaMic=false;
 let peer, conn, namaLawan = 'Teman';
 
 function toast(t){ const e=$('toast'); e.textContent=t; e.hidden=false; clearTimeout(e._t); e._t=setTimeout(()=>e.hidden=true,3500); }
@@ -151,6 +168,7 @@ function gambarDaftar(){
 }
 function hubungi(k,nama){
   if(!peer?.open) return toast('Tunggu, masih menghubungkan ke server');
+  akhiriTelp(); stopRekam();
   if(conn){ const c=conn; conn=null; c.close(); }
   teman=k; simpan('chatku-teman',k); namaLawan=nama;
   $('status').textContent='Menghubungkan…';
@@ -168,6 +186,7 @@ function sambungkan(){
   ulang=setTimeout(()=>{ if(conn===c&&!c.open){ conn=null; c.close(); sambungkan(); } },10000);
 }
 function lupakan(){
+  akhiriTelp(); stopRekam();
   clearTimeout(ulang); teman=''; simpan('chatku-teman','');
 
   const c=conn; conn=null; if(c) setTimeout(()=>c.close(),300);
@@ -184,15 +203,20 @@ function mulai(){
   if(!window.Peer){ $('status').textContent='Gagal memuat PeerJS. Periksa internet lalu muat ulang.'; return; }
   const kode=ambil('chatku-kode')||buatKode(); simpan('chatku-kode',kode);
   $('kode').textContent=kode;
-  peer=new Peer(PREFIX+kode);
+  peer=new Peer(PREFIX+kode,{config:{iceServers:[{urls:'stun:stun.relay.metered.ca:80'},{urls:'turn:global.relay.metered.ca:80',username:'5d890901cd1c2995de4d9239',credential:'Mu2ByV5fV2+uuSJy'},{urls:'turn:global.relay.metered.ca:80?transport=tcp',username:'5d890901cd1c2995de4d9239',credential:'Mu2ByV5fV2+uuSJy'},{urls:'turn:global.relay.metered.ca:443',username:'5d890901cd1c2995de4d9239',credential:'Mu2ByV5fV2+uuSJy'},{urls:'turns:global.relay.metered.ca:443?transport=tcp',username:'5d890901cd1c2995de4d9239',credential:'Mu2ByV5fV2+uuSJy'}]}});
   peer.on('open',()=>{ $('salin').disabled=$('sambung').disabled=false; $('status').textContent='Siap. Bagikan kodemu atau masukkan kode teman.'; sambungkan(); });
   peer.on('connection',c=>{
     const k=c.peer.slice(PREFIX.length);
     if(teman && k!==teman){ c.on('open',()=>{ c.send({t:'sibuk'}); setTimeout(()=>c.close(),500); }); return; }
     // keduanya menyambung bersamaan: pakai sambungan dari kode yang lebih kecil
     if(conn && !conn.open && conn.peer===c.peer && peer.id<c.peer){ c.on('open',()=>c.close()); return; }
-    const lama=conn; conn=null; if(lama) lama.close();
+    const lama=conn; conn=null; if(lama){ akhiriTelp(); stopRekam(); lama.close(); }
     pasang(c);
+  });
+  peer.on('call',call=>{
+    if(!conn || call.peer!==conn.peer || panggil || masukCall){ call.close(); return; }
+    masukCall=call; call.on('close',akhiriTelp);
+    layarTelp('Panggilan suara masuk…',true);
   });
   peer.on('disconnected',()=>{ setTimeout(()=>{ if(!peer.destroyed&&peer.disconnected) peer.reconnect(); },2000); });
   peer.on('error',e=>{
@@ -219,7 +243,8 @@ function pasang(c){
 }
 
 function aktif(ya){
-  ['bukaEmoji','bukaStiker','bukaGambar','teks','kirim'].forEach(i=>$(i).disabled=!ya);
+  if(!ya){ akhiriTelp(); stopRekam(); }
+  ['telepon','bukaEmoji','bukaStiker','bukaGambar','teks','rekam','kirim'].forEach(i=>$(i).disabled=!ya);
   $('ket').textContent=ya?'Online':'Menyambungkan ulang…';
   $('sambung').disabled=!peer?.open;
 }
@@ -230,6 +255,8 @@ function terima(d){
   else if(d.t==='teks') tampil('teks',String(d.isi),false);
   else if(d.t==='gambar' && /^data:image\/jpeg;base64,/.test(d.isi)) tampil('gambar',d.isi,false);
   else if(d.t==='stiker' && STIKER[d.isi]) tampil('stiker',d.isi,false);
+  else if(d.t==='audio') tampil('audio',new Blob([d.isi],{type:d.mime}),false);
+  else if(d.t==='tutup') akhiriTelp();
   else if(d.t==='sibuk'){ toast('Teman sedang mengobrol dengan orang lain'); lupakan(); }
   else if(d.t==='keluar'){ toast(namaLawan+' keluar dari obrolan'); lupakan(); }
 }
@@ -259,6 +286,8 @@ function tampil(jenis,isi,saya,waktu=Date.now(),lama=false){
     m.append(g);
   } else if(jenis==='stiker' && STIKER[isi]){
     m.className='msg stiker'+(saya?' kanan':''); m.append(buatStiker(isi));
+  } else if(jenis==='audio'){
+    const a=document.createElement('audio'); a.controls=true; a.src=URL.createObjectURL(isi); m.append(a);
   } else return;
   const w=document.createElement('time');
   w.textContent=new Date(waktu).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
@@ -310,6 +339,74 @@ $('berkas').onchange=()=>{
   g.onerror=()=>toast('Gambar tidak bisa dibuka');
   g.src=url;
 };
+
+async function mic(){
+  try{ return await navigator.mediaDevices.getUserMedia({audio:true}); }
+  catch(e){ toast('Mikrofon ditolak ('+(e.name||'tidak didukung')+'). Izinkan mikrofon di browser.'); return null; }
+}
+function stopRekam(){ if(perekam?.state==='recording') perekam.stop(); }
+$('rekam').onclick=async()=>{
+  if(perekam?.state==='recording') return stopRekam();
+  if(mintaMic||panggil||masukCall) return;
+  const tujuan=conn;
+  mintaMic=true; const s=await mic(); mintaMic=false;
+  if(!s) return;
+  if(!window.MediaRecorder||tujuan!==conn){ s.getTracks().forEach(t=>t.stop()); return toast('Tidak bisa merekam, coba lagi'); }
+  const potongan=[];
+  perekam=new MediaRecorder(s);
+  perekam.ondataavailable=e=>potongan.push(e.data);
+  perekam.onstop=async()=>{
+    clearTimeout(batasRekam); s.getTracks().forEach(t=>t.stop()); $('rekam').classList.remove('aktif');
+    const blob=new Blob(potongan,{type:perekam.mimeType}), isi=await blob.arrayBuffer();
+    if(!tujuan?.open||tujuan!==conn) return toast('Pesan suara tidak terkirim');
+    tujuan.send({t:'audio',mime:blob.type,isi}); tampil('audio',blob,true);
+  };
+  perekam.start(); $('rekam').classList.add('aktif'); toast('Merekam… ketuk 🎤 lagi untuk mengirim');
+  batasRekam=setTimeout(stopRekam,60000);
+};
+
+function layarTelp(teks,masuk){
+  $('panggilan').hidden=false; $('namaTelp').textContent=namaLawan; $('statusTelp').textContent=teks;
+  $('angkat').hidden=!masuk; $('bisu').hidden=masuk; $('bisu').textContent='🎙️';
+}
+function dengarkan(call){
+  call.on('stream',s=>{
+    $('suara').srcObject=s; $('suara').play().catch(()=>{});
+    if(waktuTelp) return;
+    mulaiTelp=Date.now();
+    waktuTelp=setInterval(()=>{ const d=Math.floor((Date.now()-mulaiTelp)/1000); $('statusTelp').textContent=String(d/60|0).padStart(2,'0')+':'+String(d%60).padStart(2,'0'); },500);
+  });
+  call.on('close',akhiriTelp); call.on('error',akhiriTelp);
+}
+$('telepon').onclick=async()=>{
+  if(!conn?.open||panggil||masukCall||mintaMic) return;
+  stopRekam();
+  mintaMic=true; const s=await mic(); mintaMic=false;
+  if(!s) return;
+  if(!conn?.open||masukCall){ s.getTracks().forEach(t=>t.stop()); return; }
+  aliran=s; panggil=peer.call(conn.peer,s); dengarkan(panggil); layarTelp('Memanggil…',false);
+};
+$('angkat').onclick=async()=>{
+  const call=masukCall; if(!call) return;
+  stopRekam(); $('angkat').hidden=true;
+  const s=await mic();
+  if(masukCall!==call){ s?.getTracks().forEach(t=>t.stop()); return; }
+  if(!s){ $('tutup').click(); return; }
+  aliran=s; panggil=call; masukCall=null;
+  layarTelp('Menyambungkan…',false); dengarkan(call); call.answer(s);
+};
+$('bisu').onclick=()=>{
+  const t=aliran?.getAudioTracks()[0]; if(!t) return;
+  t.enabled=!t.enabled; $('bisu').textContent=t.enabled?'🎙️':'🔇';
+};
+function akhiriTelp(){
+  const a=panggil, b=masukCall; panggil=masukCall=null;
+  a?.close(); b?.close();
+  aliran?.getTracks().forEach(t=>t.stop()); aliran=null;
+  clearInterval(waktuTelp); waktuTelp=null;
+  $('suara').srcObject=null; $('panggilan').hidden=true;
+}
+$('tutup').onclick=()=>{ if(conn?.open) conn.send({t:'tutup'}); akhiriTelp(); };
 
 $('zoom').onclick=()=>$('zoom').hidden=true;
 if(teman){ bukaChat(); aktif(false); muat(); }
