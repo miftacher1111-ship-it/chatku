@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#5b4be1">
 <title>Chatku</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{--u:#5b4be1;--u2:#8e5cf7;--bg:#f2f1fa;--kartu:#fff;--teks:#1f1d2e;--redup:#77748c;--garis:#e4e2f0}
 @media(prefers-color-scheme:dark){:root{--bg:#14131c;--kartu:#211f2e;--teks:#eeecf8;--redup:#9d99b5;--garis:#322f45}}
@@ -97,6 +100,11 @@ h3{font-size:16px}
 #pilihan{display:grid;grid-template-columns:repeat(3,90px);gap:12px}
 #pilihan button{padding:22px 0;border-radius:18px;color:#fff;font-weight:700;border:3px solid transparent}
 #pilihan button.pilih{border-color:#fff}
+.chip{max-width:110px;flex:none}
+#kunci{z-index:15;background:#15102e}#kunci input{width:180px;text-align:center}#kunci .btn{min-width:180px}
+#panggilan{z-index:16}
+.msg time i{font-style:normal;letter-spacing:-3px;margin-left:4px;padding-right:3px;font-size:12px;font-weight:700}
+.msg time i.biru{color:#7ff0ff}.msg.stiker time i.biru{color:#1d9bf0}
 </style>
 </head>
 <body>
@@ -105,6 +113,8 @@ h3{font-size:16px}
     <div class="atas">
       <div class="merek"><span class="grad">💬</span>Chatku</div>
       <button class="chip bukaTema" aria-label="Tema chat">🎨</button>
+      <button class="chip" id="notif" aria-label="Notifikasi">🔕</button>
+      <button class="chip" id="pin" aria-label="Kunci PIN">🔓</button>
       <button class="chip" id="chipNama">👤 <span id="namaTampil">Nama</span></button>
     </div>
     <div id="menuNama" class="menu" hidden>
@@ -162,6 +172,11 @@ h3{font-size:16px}
 </div>
 <audio id="suara" autoplay></audio>
 <div class="lapis" id="tema" hidden><h2>Tema chat</h2><div id="pilihan"></div><button class="btn" id="tutupTema">Tutup</button></div>
+<div class="lapis" id="kunci" hidden>
+  <div class="logo grad">🔒</div><h2 id="judulPin"></h2>
+  <input id="isiPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 angka">
+  <button class="btn grad" id="okPin">Lanjut</button><button class="btn" id="batalPin">Batal</button>
+</div>
 <div class="lapis" id="zoom" hidden><img alt="Gambar diperbesar"></div>
 <div id="toast" hidden></div>
 
@@ -218,6 +233,66 @@ $('simpanNama').onclick=()=>{
 };
 $('namaTampil').textContent=ambil('chatku-nama')||'Nama';
 
+/* notifikasi */
+let sw;
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(x=>sw=x).catch(()=>{});
+const izin=()=>window.Notification&&Notification.permission==='granted'&&ambil('chatku-notif')!=='mati';
+function ikonNotif(){ $('notif').textContent=izin()?'🔔':'🔕'; }
+$('notif').onclick=async()=>{
+  if(!window.Notification||!sw) return toast('Notifikasi tidak didukung di sini. Buka lewat link di Chrome, atau dari Layar Utama di iPhone.');
+  if(izin()){ simpan('chatku-notif','mati'); toast('Notifikasi dimatikan'); }
+  else if(await Notification.requestPermission()==='granted'){ simpan('chatku-notif','nyala'); beritahu('Chatku','Notifikasi aktif'); }
+  else toast('Izin notifikasi ditolak. Aktifkan di pengaturan browser.');
+  ikonNotif();
+};
+function beritahu(judulnya,isi){
+  if(izin()&&sw) sw.showNotification(judulnya,{body:isi,icon:'icon-192.png',tag:judulnya,renotify:true,vibrate:[150,80,150]}).catch(()=>{});
+}
+ikonNotif();
+
+/* kunci PIN */
+let tahap='', pinBaru='', sembunyi=0;
+async function acak(p){ const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('chatku:'+p)); return Array.from(new Uint8Array(h),x=>x.toString(16).padStart(2,'0')).join(''); }
+function ikonPin(){ $('pin').textContent=ambil('chatku-pin')?'🔒':'🔓'; }
+function layarPin(t){
+  tahap=t; $('kunci').hidden=false; $('isiPin').value=''; $('batalPin').hidden=t==='buka';
+  $('judulPin').textContent={buka:'Masukkan PIN',baru:'Buat PIN baru',ulang:'Ulangi PIN',hapus:'Masukkan PIN untuk mematikan'}[t];
+  $('isiPin').focus();
+}
+$('pin').onclick=()=>layarPin(ambil('chatku-pin')?'hapus':'baru');
+$('batalPin').onclick=()=>$('kunci').hidden=true;
+$('okPin').onclick=async()=>{
+  const p=$('isiPin').value;
+  if(!/^\d{4}$/.test(p)) return toast('PIN harus 4 angka');
+  if(tahap==='baru'){ pinBaru=p; return layarPin('ulang'); }
+  if(tahap==='ulang'){
+    if(p!==pinBaru){ toast('PIN tidak sama'); return layarPin('baru'); }
+    simpan('chatku-pin',await acak(p)); toast('Kunci PIN aktif');
+  } else {
+    if(await acak(p)!==ambil('chatku-pin')){ $('isiPin').value=''; return toast('PIN salah'); }
+    if(tahap==='hapus'){ simpan('chatku-pin',''); toast('Kunci PIN dimatikan'); }
+  }
+  $('kunci').hidden=true; ikonPin(); if(db) tandaiBaca();
+};
+$('isiPin').onkeydown=e=>{ if(e.key==='Enter') $('okPin').click(); };
+ikonPin(); if(ambil('chatku-pin')) layarPin('buka');
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){ sembunyi=Date.now(); berhentiKetik(); return; }
+  if(ambil('chatku-pin')&&sembunyi&&Date.now()-sembunyi>60000) layarPin('buka');
+  if(teman) catatTeman(teman,{dibaca:Date.now()});
+  tandaiBaca();
+});
+
+/* sedang mengetik */
+let online=false, mengetik=false, dengarKetik, jedaKetik, tulisKetik;
+function statusTeman(){ $('ket').textContent=mengetik?'sedang mengetik…':online?'Online':'Offline'; }
+function berhentiKetik(){ clearTimeout(jedaKetik); tulisKetik?.remove().catch(()=>{}); tulisKetik=null; }
+$('teks').addEventListener('input',()=>{
+  if(!teman||!siap||!$('teks').value) return berhentiKetik();
+  if(!tulisKetik){ tulisKetik=db.ref('ketik/'+teman+'/'+kode); tulisKetik.onDisconnect().remove(); tulisKetik.set(true).catch(()=>{}); }
+  clearTimeout(jedaKetik); jedaKetik=setTimeout(berhentiKetik,3000);
+});
+
 /* pesan masuk */
 function kontak(){ try{ return JSON.parse(ambil('chatku-daftar'))||{}; }catch(e){ return {}; } }
 function catatTeman(k,isi){ const d=kontak(); d[k]=Object.assign({nama:'Teman',waktu:0,dibaca:0},d[k],isi); simpan('chatku-daftar',JSON.stringify(d)); gambarDaftar(); }
@@ -237,7 +312,7 @@ function judul(){ $('lawan').textContent=namaLawan; $('avatar').textContent=nama
 const ringkas=(j,i)=>j==='teks'?String(i).slice(0,60):({gambar:'📷 Gambar',audio:'🎤 Pesan suara',stiker:'🏷️ Stiker'}[j]||'');
 function aktif(ya){ ['telepon','bukaEmoji','bukaStiker','bukaGambar','teks','rekam','kirim'].forEach(i=>$(i).disabled=!ya); }
 function tutupChat(){
-  stopRekam(); dengar?.off(); dengarOnline?.off(); teman=''; simpan('chatku-teman','');
+  stopRekam(); berhentiKetik(); dengarKetik?.off(); dengarTanda?.off(); dengar?.off(); dengarOnline?.off(); teman=''; simpan('chatku-teman','');
   $('chat').hidden=true; $('masuk').hidden=false; gambarDaftar();
 }
 async function hubungi(k){
@@ -245,30 +320,51 @@ async function hubungi(k){
   let data;
   try{ data=(await db.ref('kode/'+k).once('value')).val(); }catch(e){ return toast('Gagal memeriksa kode'); }
   if(!data){ teman=''; simpan('chatku-teman',''); $('chat').hidden=true; $('masuk').hidden=false; return toast('Kode tidak ditemukan'); }
-  stopRekam(); dengar?.off(); dengarOnline?.off();
+  stopRekam(); berhentiKetik(); dengarKetik?.off(); dengarTanda?.off(); dengar?.off(); dengarOnline?.off();
   teman=k; simpan('chatku-teman',k); namaLawan=data.nama||kontak()[k]?.nama||'Teman';
   catatTeman(k,{nama:namaLawan,dibaca:Date.now()});
-  $('masuk').hidden=true; $('chat').hidden=false; $('pesan').textContent=''; $('ket').textContent='Offline'; judul(); aktif(true);
+  $('masuk').hidden=true; $('chat').hidden=false; $('pesan').textContent=''; online=mengetik=false; statusTeman(); judul(); aktif(true);
   dengarOnline=db.ref('online/'+k);
-  dengarOnline.on('value',s=>$('ket').textContent=s.val()?'Online':'Offline');
+  dengarOnline.on('value',s=>{ online=!!s.val(); statusTeman(); });
+  dengarKetik=db.ref('ketik/'+kode+'/'+k);
+  dengarKetik.on('value',s=>{ mengetik=!!s.val(); statusTeman(); },()=>{});
   dengar=db.ref(jalur(k)).limitToLast(50);
   dengar.on('child_added',s=>{
-    const m=s.val(); tampil(m.jenis,m.isi,m.dari===kode,m.waktu);
+    const m=s.val(), saya=m.dari===kode; tampil(m.jenis,m.isi,saya,m.waktu,s.key);
+    if(!saya){ pesanMasukAkhir=Math.max(pesanMasukAkhir,m.waktu); tandaiBaca(); }
     const lama=kontak()[k]; const w=Math.max(lama?.waktu||0,m.waktu);
-    catatTeman(k,{waktu:w,dibaca:Math.max(w,Date.now()),cuplikan:ringkas(m.jenis,m.isi)});
+    catatTeman(k,{waktu:w,dibaca:document.hidden?lama?.dibaca||0:Math.max(w,Date.now()),cuplikan:ringkas(m.jenis,m.isi)});
   },()=>toast('Tidak bisa membaca pesan. Cek aturan database.'));
+  dengar.on('child_changed',s=>{ const el=$('pesan').querySelector('[data-id="'+s.key+'"]'); if(el){ el.dataset.w=s.val().waktu; centang(); } });
+  tanda={}; pesanMasukAkhir=0;
+  dengarTanda=db.ref('tanda/'+kode+'/'+k);
+  dengarTanda.on('value',s=>{ tanda=s.val()||{}; centang(); },()=>{});
 }
+/* centang: ✓ terkirim, ✓✓ sampai, ✓✓ biru dibaca */
+const menunggu=new Set();
+let tanda={}, dengarTanda, pesanMasukAkhir=0;
+function centang(){
+  $('pesan').querySelectorAll('.msg[data-saya]').forEach(m=>{
+    const i=m.querySelector('time i'), w=+m.dataset.w;
+    const baca=w<=(tanda.baca||0), sampai=baca||w<=(tanda.terima||0);
+    i.textContent=menunggu.has(m.dataset.id)?'🕓':sampai?'✓✓':'✓'; i.className=baca?'biru':'';
+  });
+}
+function tandai(k,isi){ db.ref('tanda/'+k+'/'+kode).update(isi).catch(()=>{}); }
+function tandaiBaca(){ if(teman&&pesanMasukAkhir&&!document.hidden&&$('kunci').hidden) tandai(teman,{baca:pesanMasukAkhir,terima:pesanMasukAkhir}); }
 async function kirim(jenis,isi){
   if(!teman) return;
   const k=teman;
   try{
-    await db.ref(jalur(k)).push({dari:kode,jenis,isi,waktu:firebase.database.ServerValue.TIMESTAMP});
+    const baru=db.ref(jalur(k)).push(); menunggu.add(baru.key);
+    await baru.set({dari:kode,jenis,isi,waktu:firebase.database.ServerValue.TIMESTAMP});
+    menunggu.delete(baru.key); centang();
     await db.ref('masuk/'+k+'/'+kode).set({nama:namaSaya(),cuplikan:ringkas(jenis,isi),waktu:firebase.database.ServerValue.TIMESTAMP});
   }catch(e){ toast('Pesan gagal dikirim'); }
 }
 
 /* tampilan pesan */
-function tampil(jenis,isi,saya,waktu){
+function tampil(jenis,isi,saya,waktu,id){
   const m=document.createElement('div');
   m.className='msg'+(saya?' saya grad':'');
   if(jenis==='teks') m.textContent=isi;
@@ -282,12 +378,14 @@ function tampil(jenis,isi,saya,waktu){
   } else return;
   const w=document.createElement('time');
   w.textContent=new Date(waktu).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
-  m.append(w); $('pesan').append(m); gulir();
+  m.append(w); m.dataset.id=id; m.dataset.w=waktu;
+  if(saya){ m.dataset.saya='1'; w.append(document.createElement('i')); }
+  $('pesan').append(m); if(saya) centang(); gulir();
 }
 function gulir(){ $('pesan').scrollTop=$('pesan').scrollHeight; }
 const kedata=b=>new Promise((ok,no)=>{ const f=new FileReader(); f.onload=()=>ok(f.result); f.onerror=no; f.readAsDataURL(b); });
 
-function kirimTeks(){ const t=$('teks').value.trim(); if(!t) return; $('teks').value=''; $('emoji').hidden=true; kirim('teks',t); }
+function kirimTeks(){ const t=$('teks').value.trim(); if(!t) return; berhentiKetik(); $('teks').value=''; $('emoji').hidden=true; kirim('teks',t); }
 $('kirim').onclick=kirimTeks;
 $('teks').onkeydown=e=>{ if(e.key==='Enter') kirimTeks(); };
 '😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😜 🤪 🤗 🤭 🤔 😐 😏 😒 🙄 😬 😴 😷 🤒 🥵 🥶 😎 🤩 🥳 😕 😮 😲 🥺 😢 😭 😱 😤 😡 🤯 👍 👎 👌 ✌️ 🤞 👏 🙌 🙏 💪 👋 ❤️ 🧡 💛 💚 💙 💜 💔 🔥 ✨ 🎉 🎂 🎁 🌹 ☕ 🍜 🍕 ⚽ 🎵 📷 🚗 🌙 ☀️'.split(' ').forEach(e=>{
@@ -397,6 +495,7 @@ function mulaiPeer(){
     if(!kontak()[k]||panggil||masukCall){ call.close(); return; }
     lawanTelp=k; masukCall=call; call.on('close',akhiriTelp);
     layarTelp(kontak()[k].nama,'Panggilan suara masuk…',true);
+    if(document.hidden) beritahu(kontak()[k].nama,'Panggilan suara masuk');
   });
   peer.on('disconnected',()=>setTimeout(()=>{ if(!peer.destroyed&&peer.disconnected) peer.reconnect(); },2000));
   peer.on('error',e=>{
@@ -439,13 +538,18 @@ async function mulai(){
   $('salin').disabled=$('sambung').disabled=$('undang').disabled=false;
   $('status').textContent='Siap. Bagikan kodemu atau masukkan kode teman.';
   db.ref('.info/connected').on('value',s=>{ if(s.val()){ const r=db.ref('online/'+kode); r.onDisconnect().remove(); r.set(true); } });
+  const awal=Date.now();
   const masuk=s=>{
     const k=s.key, v=s.val();
+    tandai(k,{terima:v.waktu});
     catatTeman(k,{nama:v.nama,...(v.cuplikan&&{cuplikan:String(v.cuplikan)}),waktu:Math.max(kontak()[k]?.waktu||0,v.waktu)});
-    if(k===teman){ namaLawan=v.nama; judul(); catatTeman(k,{dibaca:Date.now()}); }
+    if(k===teman){ namaLawan=v.nama; judul(); if(!document.hidden) catatTeman(k,{dibaca:Date.now()}); }
+    if(v.waktu>awal&&(document.hidden||k!==teman)){
+      const isi=ambil('chatku-pin')?'Pesan baru':String(v.cuplikan||'Pesan baru');
+      if(document.hidden) beritahu(v.nama,isi); else toast(v.nama+': '+isi);
+    }
   };
   db.ref('masuk/'+kode).on('child_added',masuk); db.ref('masuk/'+kode).on('child_changed',masuk);
-  const awal=Date.now();
   db.ref('tutup/'+kode).on('value',s=>{ const v=s.val(); if(v&&v.waktu>awal-2000&&v.dari===lawanTelp) akhiriTelp(); });
   mulaiPeer();
   const diundang=(new URLSearchParams(location.search).get('teman')||'').toUpperCase();
