@@ -85,6 +85,7 @@ header .ikon{background:#ffffff2e}
       <span class="kecil">Kode kamu (kirim ke teman)</span>
       <div id="kode">······</div>
       <button class="btn garisbtn" id="salin" disabled>📋 Salin kode</button>
+      <button class="btn grad" id="undang" disabled>🔗 Kirim link undangan</button>
     </div>
     <div class="kartu">
       <input id="teman" placeholder="Masukkan kode teman" maxlength="6" autocomplete="off" autocapitalize="characters">
@@ -204,7 +205,7 @@ function mulai(){
   const kode=ambil('chatku-kode')||buatKode(); simpan('chatku-kode',kode);
   $('kode').textContent=kode;
   peer=new Peer(PREFIX+kode,{config:{iceServers:[{urls:'stun:stun.relay.metered.ca:80'},{urls:'turn:global.relay.metered.ca:80',username:'5d890901cd1c2995de4d9239',credential:'Mu2ByV5fV2+uuSJy'},{urls:'turn:global.relay.metered.ca:80?transport=tcp',username:'5d890901cd1c2995de4d9239',credential:'Mu2ByV5fV2+uuSJy'},{urls:'turn:global.relay.metered.ca:443',username:'5d890901cd1c2995de4d9239',credential:'Mu2ByV5fV2+uuSJy'},{urls:'turns:global.relay.metered.ca:443?transport=tcp',username:'5d890901cd1c2995de4d9239',credential:'Mu2ByV5fV2+uuSJy'}]}});
-  peer.on('open',()=>{ $('salin').disabled=$('sambung').disabled=false; $('status').textContent='Siap. Bagikan kodemu atau masukkan kode teman.'; sambungkan(); });
+  peer.on('open',()=>{ $('salin').disabled=$('sambung').disabled=$('undang').disabled=false; $('status').textContent='Siap. Bagikan kodemu atau masukkan kode teman.'; sambungkan(); });
   peer.on('connection',c=>{
     const k=c.peer.slice(PREFIX.length);
     if(teman && k!==teman){ c.on('open',()=>{ c.send({t:'sibuk'}); setTimeout(()=>c.close(),500); }); return; }
@@ -296,6 +297,13 @@ function tampil(jenis,isi,saya,waktu=Date.now(),lama=false){
 function sistem(t){ const d=document.createElement('div'); d.className='sistem'; d.textContent=t; $('pesan').append(d); gulir(); }
 function gulir(){ $('pesan').scrollTop=$('pesan').scrollHeight; }
 
+$('undang').onclick=async()=>{
+  const link=location.origin+location.pathname+'?teman='+$('kode').textContent;
+  try{
+    if(navigator.share) await navigator.share({title:'Chatku',text:namaSaya()+' mengajakmu ngobrol di Chatku',url:link});
+    else { await navigator.clipboard.writeText(link); toast('Link disalin, kirim ke temanmu'); }
+  }catch(e){ if(e.name!=='AbortError') prompt('Salin link ini:',link); }
+};
 $('salin').onclick=()=>navigator.clipboard.writeText($('kode').textContent).then(()=>toast('Kode disalin'),()=>toast('Salin manual kodenya'));
 $('sambung').onclick=()=>{
   const k=$('teman').value.trim().toUpperCase();
@@ -409,6 +417,13 @@ function akhiriTelp(){
 $('tutup').onclick=()=>{ if(conn?.open) conn.send({t:'tutup'}); akhiriTelp(); };
 
 $('zoom').onclick=()=>$('zoom').hidden=true;
+const diundang=(new URLSearchParams(location.search).get('teman')||'').toUpperCase();
+if(diundang){
+  history.replaceState(null,'',location.pathname);
+  if(/^[A-Z0-9]{6}$/.test(diundang) && diundang!==ambil('chatku-kode')){
+    teman=diundang; simpan('chatku-teman',teman); namaLawan=kontak()[teman]?.nama||'Teman';
+  }
+}
 if(teman){ bukaChat(); aktif(false); muat(); }
 gambarDaftar();
 mulai();
