@@ -48,10 +48,10 @@ footer{display:flex;align-items:center;gap:4px;padding:8px;padding-bottom:max(8p
 .merah{background:#e5484d}.hijau{background:#2fb36b}
 #zoom img{max-width:100%;max-height:100%}
 #toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;width:max-content;max-width:90%}
-.msg.saya{background:linear-gradient(135deg,#5b4be1,#8e5cf7);color:#fff}
-header{padding:12px 14px;box-shadow:0 4px 16px #5b4be140;z-index:2}
+.msg.saya{background:linear-gradient(135deg,var(--u),var(--u2));color:#fff}
+header{padding:12px 14px;box-shadow:0 4px 16px #0003;z-index:2}
 #avatar{width:42px;height:42px;border-radius:50%;background:#ffffff33;display:grid;place-items:center;font-weight:700;font-size:19px;flex:none}
-#pesan{background:radial-gradient(#8e5cf722 1.5px,transparent 1.5px) 0 0/22px 22px}
+#pesan{background:radial-gradient(var(--pola,#8e5cf722) 1.5px,transparent 1.5px) 0 0/22px 22px}
 .msg{animation:muncul .2s ease-out}
 @keyframes muncul{from{opacity:0;transform:translateY(6px)}}
 footer{background:var(--kartu);gap:2px}
@@ -72,26 +72,60 @@ header .ikon{background:#ffffff2e}
 .merah{background:#e5484d}.hijau{background:#2fb36b}
 #rekam.aktif{background:#e5484d;color:#fff}
 .msg audio{display:block;width:220px;max-width:100%}
+#masuk{padding:14px 16px;padding-top:max(14px,env(safe-area-inset-top));gap:14px;text-align:left}
+#masuk>*{flex:none}
+.atas{display:flex;align-items:center;gap:8px}
+.merek{flex:1;display:flex;align-items:center;gap:8px;font-size:21px;font-weight:800}
+.merek span{width:34px;height:34px;border-radius:12px;display:grid;place-items:center;font-size:17px}
+.chip{background:var(--kartu);border:1px solid var(--garis);border-radius:20px;padding:6px 11px;font-size:13px;max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.menu{align-self:flex-end;width:220px;background:var(--kartu);border:1px solid var(--garis);border-radius:16px;padding:10px;box-shadow:0 8px 24px #0002;display:flex;flex-direction:column;gap:8px}
+.menu input{padding:8px 12px}.menu input[readonly]{opacity:.6}
+.dua{display:flex;gap:8px;justify-content:center}
+.mini{font-size:13px;font-weight:600;padding:7px 14px;border-radius:18px;border:1px solid var(--garis)}
+.hero{border-radius:24px;padding:18px;text-align:center;box-shadow:0 10px 26px #0003}
+.hero span{font-size:12px;opacity:.85}
+.hero #kode{color:#fff;margin:4px 0 12px;font-size:32px}
+.hero .mini{background:#ffffff2b;border:0}
+.cari{display:flex;gap:8px}.cari .btn{padding:10px 22px}
+h3{font-size:16px}
+#daftar{display:flex;flex-direction:column;gap:8px}
+.teman{background:var(--kartu);border:0;border-radius:18px;padding:11px 12px;box-shadow:0 3px 12px #0000000f}
+.teman .isi{flex:1;min-width:0;display:flex;flex-direction:column}
+.teman small{color:var(--redup);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.titik{width:11px;height:11px;border-radius:50%;background:#e5484d;flex:none}
+#tema h2{font-size:20px}#tema .btn{background:#ffffff26}
+#pilihan{display:grid;grid-template-columns:repeat(3,90px);gap:12px}
+#pilihan button{padding:22px 0;border-radius:18px;color:#fff;font-weight:700;border:3px solid transparent}
+#pilihan button.pilih{border-color:#fff}
 </style>
 </head>
 <body>
 <div class="app">
   <section id="masuk">
-    <div class="logo grad">💬</div>
-    <h1>Chatku</h1>
-    <p class="kecil">Ngobrol langsung berdua: teks, gambar, stiker, dan suara</p>
-    <div class="kartu">
+    <div class="atas">
+      <div class="merek"><span class="grad">💬</span>Chatku</div>
+      <button class="chip bukaTema" aria-label="Tema chat">🎨</button>
+      <button class="chip" id="chipNama">👤 <span id="namaTampil">Nama</span></button>
+    </div>
+    <div id="menuNama" class="menu" hidden>
       <input id="nama" placeholder="Nama kamu" maxlength="20" autocomplete="off">
-      <span class="kecil">Kode kamu (kirim ke teman)</span>
+      <div class="dua"><button class="mini grad" id="simpanNama">Simpan</button><button class="mini" id="ubahNama">Ubah nama</button></div>
+    </div>
+    <div class="hero grad">
+      <span>Kode kamu</span>
       <div id="kode">······</div>
-      <button class="btn garisbtn" id="salin" disabled>📋 Salin kode</button>
-      <button class="btn grad" id="undang" disabled>🔗 Kirim link undangan</button>
+      <div class="dua">
+        <button class="mini" id="salin" disabled>📋 Salin</button>
+        <button class="mini" id="undang" disabled>🔗 Undang teman</button>
+      </div>
     </div>
-    <div class="kartu">
-      <input id="teman" placeholder="Masukkan kode teman" maxlength="6" autocomplete="off" autocapitalize="characters">
-      <button class="btn grad" id="sambung" disabled>Hubungkan</button>
+    <div class="cari">
+      <input id="teman" placeholder="Kode teman" maxlength="6" autocomplete="off" autocapitalize="characters">
+      <button class="btn grad" id="sambung" disabled>Chat</button>
     </div>
-    <div class="kartu" id="riwayat" hidden><b>Riwayat teman</b><div id="daftar"></div></div>
+    <h3>📥 Pesan masuk</h3>
+    <div id="daftar"></div>
+    <p class="kecil" id="kosong">Belum ada pesan. Undang temanmu dulu.</p>
     <p class="kecil" id="status">Menghubungkan ke server…</p>
   </section>
 
@@ -100,6 +134,7 @@ header .ikon{background:#ffffff2e}
       <button class="ikon" id="keluar" aria-label="Keluar">←</button>
       <div id="avatar">T</div>
       <div class="info"><b id="lawan">Teman</b><small id="ket">Online</small></div>
+      <button class="ikon bukaTema" aria-label="Tema chat">🎨</button>
       <button class="ikon" id="telepon" aria-label="Telepon suara">📞</button>
     </header>
     <div id="pesan"></div>
@@ -126,6 +161,7 @@ header .ikon{background:#ffffff2e}
   </div>
 </div>
 <audio id="suara" autoplay></audio>
+<div class="lapis" id="tema" hidden><h2>Tema chat</h2><div id="pilihan"></div><button class="btn" id="tutupTema">Tutup</button></div>
 <div class="lapis" id="zoom" hidden><img alt="Gambar diperbesar"></div>
 <div id="toast" hidden></div>
 
@@ -144,29 +180,61 @@ let db, peer, uid, kode='', teman=ambil('chatku-teman'), namaLawan='Teman', siap
 let panggil, masukCall, aliran, waktuTelp, mulaiTelp, perekam, batasRekam, mintaMic=false;
 
 function toast(t){ const e=$('toast'); e.textContent=t; e.hidden=false; clearTimeout(e._t); e._t=setTimeout(()=>e.hidden=true,3500); }
-const namaSaya = () => $('nama').value.trim() || 'Teman';
-$('nama').value=ambil('chatku-nama');
-$('nama').oninput=()=>simpan('chatku-nama',$('nama').value);
+const namaSaya = () => ambil('chatku-nama') || 'Teman';
 function buatKode(){
   const h='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   return Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>h[n%h.length]).join('');
 }
 const jalur=k=>'chat/'+[kode,k].sort().join('/');
 
-/* daftar teman */
+/* tema */
+const TERANG={bg:'',kartu:'',teks:'',redup:'',garis:''};
+const TEMA={Ungu:{u:'#5b4be1',u2:'#8e5cf7'},Laut:{u:'#0369a1',u2:'#0e96b5'},Daun:{u:'#0f766e',u2:'#2e9e5b'},Sakura:{u:'#c02668',u2:'#e85d9a'},Senja:{u:'#c2410c',u2:'#d9700f'},
+  Malam:{u:'#3730a3',u2:'#5b4be1',bg:'#0f0e17',kartu:'#1d1b2b',teks:'#eeecf8',redup:'#9d99b5',garis:'#322f45'}};
+function pakaiTema(n){
+  if(!TEMA[n]) n='Ungu';
+  const t=Object.assign({},TERANG,TEMA[n]), s=document.documentElement.style;
+  for(const k in t) t[k]?s.setProperty('--'+k,t[k]):s.removeProperty('--'+k);
+  s.setProperty('--pola',t.u2+'33'); simpan('chatku-tema',n);
+  [...$('pilihan').children].forEach(b=>b.classList.toggle('pilih',b.textContent===n));
+}
+for(const n in TEMA){
+  const b=document.createElement('button'); b.textContent=n;
+  b.style.background=`linear-gradient(135deg,${TEMA[n].u},${TEMA[n].u2})`; b.onclick=()=>pakaiTema(n); $('pilihan').append(b);
+}
+document.querySelectorAll('.bukaTema').forEach(b=>b.onclick=()=>$('tema').hidden=false);
+$('tutupTema').onclick=()=>$('tema').hidden=true;
+pakaiTema(ambil('chatku-tema'));
+
+/* nama */
+function modeNama(ubah){ $('nama').readOnly=!ubah; $('simpanNama').hidden=!ubah; $('ubahNama').hidden=ubah; if(ubah) $('nama').focus(); }
+$('chipNama').onclick=()=>{ const m=$('menuNama'); m.hidden=!m.hidden; if(!m.hidden){ $('nama').value=ambil('chatku-nama'); modeNama(!ambil('chatku-nama')); } };
+$('ubahNama').onclick=()=>modeNama(true);
+$('simpanNama').onclick=()=>{
+  const n=$('nama').value.trim(); if(!n) return toast('Isi nama dulu');
+  simpan('chatku-nama',n); $('namaTampil').textContent=n; $('menuNama').hidden=true;
+  if(siap) db.ref('kode/'+kode+'/nama').set(n).catch(()=>{});
+  toast('Nama disimpan');
+};
+$('namaTampil').textContent=ambil('chatku-nama')||'Nama';
+
+/* pesan masuk */
 function kontak(){ try{ return JSON.parse(ambil('chatku-daftar'))||{}; }catch(e){ return {}; } }
 function catatTeman(k,isi){ const d=kontak(); d[k]=Object.assign({nama:'Teman',waktu:0,dibaca:0},d[k],isi); simpan('chatku-daftar',JSON.stringify(d)); gambarDaftar(); }
 function gambarDaftar(){
   const d=Object.entries(kontak()).sort((a,b)=>b[1].waktu-a[1].waktu);
-  $('riwayat').hidden=!d.length; $('daftar').textContent='';
+  $('kosong').hidden=!!d.length; $('daftar').textContent='';
   d.forEach(([k,v])=>{
-    const b=document.createElement('button'), a=document.createElement('span'), n=document.createElement('span');
-    b.className='teman'; a.className='av grad'; a.textContent=v.nama[0].toUpperCase();
-    n.textContent=v.nama+' · '+k+(v.waktu>v.dibaca?'  🔴 baru':'');
-    b.append(a,n); b.onclick=()=>hubungi(k); $('daftar').append(b);
+    const el=(t,c,x)=>{ const e=document.createElement(t); if(c) e.className=c; if(x) e.textContent=x; return e; };
+    const b=el('button','teman'), isi=el('span','isi');
+    isi.append(el('b','',v.nama),el('small','',v.cuplikan||'Kode '+k));
+    b.append(el('span','av grad',v.nama[0].toUpperCase()),isi);
+    if(v.waktu>v.dibaca) b.append(el('span','titik'));
+    b.onclick=()=>hubungi(k); $('daftar').append(b);
   });
 }
 function judul(){ $('lawan').textContent=namaLawan; $('avatar').textContent=namaLawan[0].toUpperCase(); }
+const ringkas=(j,i)=>j==='teks'?String(i).slice(0,60):({gambar:'📷 Gambar',audio:'🎤 Pesan suara',stiker:'🏷️ Stiker'}[j]||'');
 function aktif(ya){ ['telepon','bukaEmoji','bukaStiker','bukaGambar','teks','rekam','kirim'].forEach(i=>$(i).disabled=!ya); }
 function tutupChat(){
   stopRekam(); dengar?.off(); dengarOnline?.off(); teman=''; simpan('chatku-teman','');
@@ -187,7 +255,7 @@ async function hubungi(k){
   dengar.on('child_added',s=>{
     const m=s.val(); tampil(m.jenis,m.isi,m.dari===kode,m.waktu);
     const lama=kontak()[k]; const w=Math.max(lama?.waktu||0,m.waktu);
-    catatTeman(k,{waktu:w,dibaca:Math.max(w,Date.now())});
+    catatTeman(k,{waktu:w,dibaca:Math.max(w,Date.now()),cuplikan:ringkas(m.jenis,m.isi)});
   },()=>toast('Tidak bisa membaca pesan. Cek aturan database.'));
 }
 async function kirim(jenis,isi){
@@ -195,7 +263,7 @@ async function kirim(jenis,isi){
   const k=teman;
   try{
     await db.ref(jalur(k)).push({dari:kode,jenis,isi,waktu:firebase.database.ServerValue.TIMESTAMP});
-    await db.ref('masuk/'+k+'/'+kode).set({nama:namaSaya(),waktu:firebase.database.ServerValue.TIMESTAMP});
+    await db.ref('masuk/'+k+'/'+kode).set({nama:namaSaya(),cuplikan:ringkas(jenis,isi),waktu:firebase.database.ServerValue.TIMESTAMP});
   }catch(e){ toast('Pesan gagal dikirim'); }
 }
 
@@ -354,7 +422,6 @@ $('sambung').onclick=()=>{
   if(k===kode) return toast('Itu kodemu sendiri');
   hubungi(k);
 };
-$('nama').onchange=()=>{ if(siap) db.ref('kode/'+kode+'/nama').set(namaSaya()).catch(()=>{}); };
 
 async function mulai(){
   if(!window.firebase){ $('status').textContent='Gagal memuat Firebase. Periksa internet lalu muat ulang.'; return; }
@@ -374,7 +441,7 @@ async function mulai(){
   db.ref('.info/connected').on('value',s=>{ if(s.val()){ const r=db.ref('online/'+kode); r.onDisconnect().remove(); r.set(true); } });
   const masuk=s=>{
     const k=s.key, v=s.val();
-    catatTeman(k,{nama:v.nama,waktu:Math.max(kontak()[k]?.waktu||0,v.waktu)});
+    catatTeman(k,{nama:v.nama,...(v.cuplikan&&{cuplikan:String(v.cuplikan)}),waktu:Math.max(kontak()[k]?.waktu||0,v.waktu)});
     if(k===teman){ namaLawan=v.nama; judul(); catatTeman(k,{dibaca:Date.now()}); }
   };
   db.ref('masuk/'+kode).on('child_added',masuk); db.ref('masuk/'+kode).on('child_changed',masuk);
