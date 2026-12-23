@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#5b4be1">
+<title>Chatku</title>
+<style>
+:root{--u:#5b4be1;--u2:#8e5cf7;--bg:#f2f1fa;--kartu:#fff;--teks:#1f1d2e;--redup:#77748c;--garis:#e4e2f0}
+@media(prefers-color-scheme:dark){:root{--bg:#14131c;--kartu:#211f2e;--teks:#eeecf8;--redup:#9d99b5;--garis:#322f45}}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--teks);height:100vh;height:100dvh;display:flex;justify-content:center}
+.app{width:100%;max-width:520px;height:100%;display:flex;flex-direction:column;overflow:hidden}
+button{border:0;cursor:pointer;font:inherit;background:none;color:inherit}
+button:disabled{opacity:.45}
+input{font:inherit;font-size:16px;color:var(--teks);background:var(--kartu);border:1px solid var(--garis);border-radius:24px;padding:12px 16px;outline:none;width:100%;min-width:0}
+input:focus{border-color:var(--u)}
+.grad{background:linear-gradient(135deg,var(--u),var(--u2));color:#fff}
+#masuk{flex:1;overflow:auto;padding:32px 22px;display:flex;flex-direction:column;gap:14px;text-align:center}
+.logo{width:84px;height:84px;border-radius:28px;font-size:42px;display:grid;place-items:center;margin:0 auto;flex:none}
+.kartu{background:var(--kartu);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:10px;box-shadow:0 8px 30px #0000000f}
+.kecil{font-size:13px;color:var(--redup)}
+#kode{font-size:30px;font-weight:800;letter-spacing:5px;color:var(--u2)}
+.btn{padding:12px;border-radius:24px;font-weight:600}
+.garisbtn{border:1px solid var(--garis)}
+#chat{flex:1;display:flex;flex-direction:column;min-height:0}
+header{display:flex;align-items:center;gap:10px;padding:12px 14px;padding-top:max(12px,env(safe-area-inset-top))}
+header .info{flex:1;min-width:0}
+header b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header small{opacity:.85}
+.ikon{width:42px;height:42px;border-radius:50%;font-size:20px;display:grid;place-items:center;flex:none}
+#pesan{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:80%;background:var(--kartu);padding:9px 13px;border-radius:18px 18px 18px 4px;align-self:flex-start;overflow-wrap:anywhere;white-space:pre-wrap;box-shadow:0 2px 6px #0000000d}
+.msg.saya{align-self:flex-end;border-radius:18px 18px 4px 18px}
+.msg img{display:block;max-width:100%;max-height:280px;border-radius:12px;cursor:pointer}
+.msg audio{display:block;width:220px;max-width:100%}
+.msg time{display:block;font-size:10px;opacity:.65;text-align:right;margin-top:3px}
+.sistem{align-self:center;font-size:12px;color:var(--redup);text-align:center}
+#emoji{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;max-height:190px;overflow:auto;background:var(--kartu);padding:8px;border-top:1px solid var(--garis)}
+#emoji button{font-size:24px;padding:5px 0}
+footer{display:flex;align-items:center;gap:4px;padding:8px;padding-bottom:max(8px,env(safe-area-inset-bottom));border-top:1px solid var(--garis)}
+#rekam.aktif{background:#e5484d;color:#fff;animation:denyut 1s infinite}
+@keyframes denyut{50%{transform:scale(1.12)}}
+.lapis{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#15102eee;color:#fff;text-align:center;padding:20px}
+.lapis .baris{display:flex;gap:24px;margin-top:20px}
+.bulat{width:68px;height:68px;border-radius:50%;font-size:28px;color:#fff;background:#ffffff26}
+.merah{background:#e5484d}.hijau{background:#2fb36b}
+#zoom img{max-width:100%;max-height:100%}
+#toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;width:max-content;max-width:90%}
+.msg.saya{background:linear-gradient(135deg,#5b4be1,#8e5cf7);color:#fff}
+header{padding:12px 14px;box-shadow:0 4px 16px #5b4be140;z-index:2}
+#avatar{width:42px;height:42px;border-radius:50%;background:#ffffff33;display:grid;place-items:center;font-weight:700;font-size:19px;flex:none}
+#pesan{background:radial-gradient(#8e5cf722 1.5px,transparent 1.5px) 0 0/22px 22px}
+.msg{animation:muncul .2s ease-out}
+@keyframes muncul{from{opacity:0;transform:translateY(6px)}}
+footer{background:var(--kartu);gap:2px}
+footer .ikon{width:40px;height:40px}
+#teks{background:var(--bg)}
+header .ikon{background:#ffffff2e}
+#stiker{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-height:230px;overflow:auto;background:var(--kartu);padding:10px;border-top:1px solid var(--garis)}
+.stk{display:flex;flex-direction:column;align-items:center;border-radius:20px;padding:6px 4px;border:3px solid #fff;box-shadow:0 3px 10px #0002;color:#2b2340}
+.stk span{font-size:34px}.stk b{font-size:11px}
+.w0{background:#ffd6e7}.w1{background:#d9f2ff}.w2{background:#fff1b8}.w3{background:#dcf7d6}
+.msg.stiker,.msg.stiker.kanan{background:none;box-shadow:none;padding:0;color:var(--redup);flex:none}
+.msg.kanan{align-self:flex-end}
+.msg.stiker .stk{width:120px;transform:rotate(-3deg)}.msg.stiker span{font-size:58px}.msg.stiker b{font-size:14px}
+.teman{display:flex;align-items:center;gap:10px;width:100%;padding:8px 0;text-align:left;border-top:1px solid var(--garis)}
+.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;flex:none}
+</style>
+</head>
+<body>
+<div class="app">
+  <section id="masuk">
+    <div class="logo grad">💬</div>
+    <h1>Chatku</h1>
+    <p class="kecil">Ngobrol langsung berdua: teks, gambar, dan stiker</p>
+    <div class="kartu">
+      <input id="nama" placeholder="Nama kamu" maxlength="20" autocomplete="off">
+      <span class="kecil">Kode kamu (kirim ke teman)</span>
+      <div id="kode">······</div>
+      <button class="btn garisbtn" id="salin" disabled>📋 Salin kode</button>
+    </div>
+    <div class="kartu">
+      <input id="teman" placeholder="Masukkan kode teman" maxlength="6" autocomplete="off" autocapitalize="characters">
+      <button class="btn grad" id="sambung" disabled>Hubungkan</button>
+    </div>
+    <div class="kartu" id="riwayat" hidden><b>Riwayat teman</b><div id="daftar"></div></div>
+    <p class="kecil" id="status">Menghubungkan ke server…</p>
+  </section>
+
+  <section id="chat" hidden>
+    <header class="grad">
+      <button class="ikon" id="keluar" aria-label="Keluar">←</button>
+      <div id="avatar">T</div>
+      <div class="info"><b id="lawan">Teman</b><small id="ket">Online</small></div>
+    </header>
+    <div id="pesan"></div>
+    <div id="emoji" hidden></div>
+    <div id="stiker" hidden></div>
+    <footer>
+      <button class="ikon" id="bukaEmoji" aria-label="Emotikon">😊</button>
+      <button class="ikon" id="bukaStiker" aria-label="Stiker">🏷️</button>
+      <button class="ikon" id="bukaGambar" aria-label="Kirim gambar">🖼️</button>
+      <input type="file" id="berkas" accept="image/*" hidden>
+      <input id="teks" placeholder="Tulis pesan…" maxlength="4000" autocomplete="off">
+      <button class="ikon grad" id="kirim" aria-label="Kirim">➤</button>
+    </footer>
+  </section>
+</div>
+
+<div class="lapis" id="zoom" hidden><img alt="Gambar diperbesar"></div>
+<div id="toast" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const PREFIX = 'chatku-app-';
+let peer, conn, namaLawan = 'Teman';
+
+function toast(t){ const e=$('toast'); e.textContent=t; e.hidden=false; clearTimeout(e._t); e._t=setTimeout(()=>e.hidden=true,3500); }
+const namaSaya = () => $('nama').value.trim() || 'Teman';
+try{ $('nama').value = localStorage.getItem('chatku-nama') || ''; }catch(e){}
+$('nama').oninput = () => { try{ localStorage.setItem('chatku-nama',$('nama').value); }catch(e){} };
+
+const ambil=k=>{ try{ return localStorage.getItem(k)||''; }catch(e){ return ''; } };
+const simpan=(k,v)=>{ try{ localStorage.setItem(k,v); }catch(e){} };
+let teman=ambil('chatku-teman'), ulang;
+namaLawan=ambil('chatku-lawan')||'Teman';
+const db=new Promise(ok=>{ try{ const q=indexedDB.open('chatku',1); q.onupgradeneeded=()=>q.result.createObjectStore('p',{autoIncrement:true}).createIndex('t','teman'); q.onsuccess=()=>ok(q.result); q.onerror=()=>ok(null); }catch(e){ ok(null); } });
+async function catat(jenis,isi,saya){ const d=await db; d?.transaction('p','readwrite').objectStore('p').add({teman,jenis,isi,saya,waktu:Date.now()}); }
+async function muat(){
+  const d=await db, t=teman; $('pesan').textContent='';
+  if(!d) return;
+  const q=d.transaction('p').objectStore('p').index('t').getAll(t);
+  q.onsuccess=()=>{ if(t===teman) q.result.forEach(m=>tampil(m.jenis,m.isi,m.saya,m.waktu,true)); };
+}
+function kontak(){ try{ return JSON.parse(ambil('chatku-daftar'))||{}; }catch(e){ return {}; } }
+function catatTeman(){
+  if(!teman) return;
+  const d=kontak(); d[teman]={nama:namaLawan,waktu:Date.now()}; simpan('chatku-daftar',JSON.stringify(d)); gambarDaftar();
+}
+function gambarDaftar(){
+  const d=Object.entries(kontak()).sort((a,b)=>b[1].waktu-a[1].waktu);
+  $('riwayat').hidden=!d.length; $('daftar').textContent='';
+  d.forEach(([k,v])=>{
+    const b=document.createElement('button'), a=document.createElement('span'), n=document.createElement('span');
+    b.className='teman'; a.className='av grad'; a.textContent=v.nama[0].toUpperCase(); n.textContent=v.nama+' · '+k;
+    b.append(a,n); b.onclick=()=>hubungi(k,v.nama); $('daftar').append(b);
+  });
+}
+function hubungi(k,nama){
+  if(!peer?.open) return toast('Tunggu, masih menghubungkan ke server');
+  if(conn){ const c=conn; conn=null; c.close(); }
+  teman=k; simpan('chatku-teman',k); namaLawan=nama;
+  $('status').textContent='Menghubungkan…';
+  bukaChat(); aktif(false); muat(); sambungkan();
+}
+function bukaChat(){
+  $('masuk').hidden=true; $('chat').hidden=false;
+  $('lawan').textContent=namaLawan; $('avatar').textContent=namaLawan[0].toUpperCase();
+}
+function sambungkan(){
+  clearTimeout(ulang);
+  if(!teman||!peer||peer.destroyed||conn?.open) return;
+  if(!peer.open){ ulang=setTimeout(sambungkan,2000); return; }
+  const c=peer.connect(PREFIX+teman,{reliable:true}); pasang(c);
+  ulang=setTimeout(()=>{ if(conn===c&&!c.open){ conn=null; c.close(); sambungkan(); } },10000);
+}
+function lupakan(){
+  clearTimeout(ulang); teman=''; simpan('chatku-teman','');
+
+  const c=conn; conn=null; if(c) setTimeout(()=>c.close(),300);
+  $('chat').hidden=true; $('masuk').hidden=false; $('sambung').disabled=false;
+  $('status').textContent='Siap. Bagikan kodemu atau masukkan kode teman.';
+}
+
+function buatKode(){
+  const huruf='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>huruf[n%huruf.length]).join('');
+}
+
+function mulai(){
+  if(!window.Peer){ $('status').textContent='Gagal memuat PeerJS. Periksa internet lalu muat ulang.'; return; }
+  const kode=ambil('chatku-kode')||buatKode(); simpan('chatku-kode',kode);
+  $('kode').textContent=kode;
+  peer=new Peer(PREFIX+kode);
+  peer.on('open',()=>{ $('salin').disabled=$('sambung').disabled=false; $('status').textContent='Siap. Bagikan kodemu atau masukkan kode teman.'; sambungkan(); });
+  peer.on('connection',c=>{
+    const k=c.peer.slice(PREFIX.length);
+    if(teman && k!==teman){ c.on('open',()=>{ c.send({t:'sibuk'}); setTimeout(()=>c.close(),500); }); return; }
+    // keduanya menyambung bersamaan: pakai sambungan dari kode yang lebih kecil
+    if(conn && !conn.open && conn.peer===c.peer && peer.id<c.peer){ c.on('open',()=>c.close()); return; }
+    const lama=conn; conn=null; if(lama) lama.close();
+    pasang(c);
+  });
+  peer.on('disconnected',()=>{ setTimeout(()=>{ if(!peer.destroyed&&peer.disconnected) peer.reconnect(); },2000); });
+  peer.on('error',e=>{
+    if(e.type==='unavailable-id'){ peer.destroy(); $('status').textContent='Memulihkan sesi…'; setTimeout(mulai,3000); return; }
+    if(e.type==='peer-unavailable'){ conn=null; $('status').textContent='Teman belum online, mencoba lagi…'; aktif(false); clearTimeout(ulang); ulang=setTimeout(sambungkan,4000); return; }
+    toast('Gangguan koneksi: '+e.type);
+  });
+}
+
+function pasang(c){
+  conn=c;
+  c.on('open',()=>{
+    if(conn!==c) return;
+    clearTimeout(ulang);
+    const k=c.peer.slice(PREFIX.length), baru=k!==teman;
+    if(baru){ teman=k; simpan('chatku-teman',k); namaLawan='Teman'; muat(); }
+    c.send({t:'halo',nama:namaSaya()});
+    catatTeman();
+    bukaChat(); aktif(true);
+  });
+  c.on('data',d=>{ if(conn===c) terima(d); });
+  c.on('close',()=>{ if(conn!==c) return; conn=null;aktif(false); ulang=setTimeout(sambungkan,3000); });
+  c.on('error',()=>toast('Pesan gagal dikirim'));
+}
+
+function aktif(ya){
+  ['bukaEmoji','bukaStiker','bukaGambar','teks','kirim'].forEach(i=>$(i).disabled=!ya);
+  $('ket').textContent=ya?'Online':'Menyambungkan ulang…';
+  $('sambung').disabled=!peer?.open;
+}
+
+function terima(d){
+  if(!d) return;
+  if(d.t==='halo'){ namaLawan=String(d.nama).slice(0,20)||'Teman'; simpan('chatku-lawan',namaLawan); catatTeman(); bukaChat(); }
+  else if(d.t==='teks') tampil('teks',String(d.isi),false);
+  else if(d.t==='gambar' && /^data:image\/jpeg;base64,/.test(d.isi)) tampil('gambar',d.isi,false);
+  else if(d.t==='stiker' && STIKER[d.isi]) tampil('stiker',d.isi,false);
+  else if(d.t==='sibuk'){ toast('Teman sedang mengobrol dengan orang lain'); lupakan(); }
+  else if(d.t==='keluar'){ toast(namaLawan+' keluar dari obrolan'); lupakan(); }
+}
+
+const STIKER=[['🥰','Sayang'],['😘','Muach'],['🤗','Peluk'],['🥺','Kangen'],['😂','Wkwkwk'],['😎','Siap!'],['👍','Oke'],['🙏','Maaf ya'],['😴','Met bobo'],['☀️','Met pagi'],['🍜','Udah makan?'],['😤','Ngambek'],['😭','Huhuhu'],['🎉','Selamat!'],['🤔','Lagi apa?'],['❤️','I love you']];
+function buatStiker(i){
+  const d=document.createElement('div'); d.className='stk w'+i%4;
+  const e=document.createElement('span'), t=document.createElement('b');
+  e.textContent=STIKER[i][0]; t.textContent=STIKER[i][1]; d.append(e,t); return d;
+}
+STIKER.forEach((x,i)=>{
+  const b=document.createElement('button'); b.append(buatStiker(i));
+  b.onclick=()=>{ if(!conn?.open) return; conn.send({t:'stiker',isi:i}); tampil('stiker',i,true); $('stiker').hidden=true; };
+  $('stiker').append(b);
+});
+$('bukaStiker').onclick=()=>{ $('emoji').hidden=true; $('stiker').hidden=!$('stiker').hidden; gulir(); };
+
+function tampil(jenis,isi,saya,waktu=Date.now(),lama=false){
+  if(!lama) catat(jenis,isi,saya);
+  const m=document.createElement('div');
+  m.className='msg'+(saya?' saya grad':'');
+  if(jenis==='teks') m.textContent=isi;
+  else if(jenis==='gambar'){
+    const g=new Image(); g.src=isi; g.alt='Gambar';
+    g.onload=gulir;
+    g.onclick=()=>{ $('zoom').firstElementChild.src=isi; $('zoom').hidden=false; };
+    m.append(g);
+  } else if(jenis==='stiker' && STIKER[isi]){
+    m.className='msg stiker'+(saya?' kanan':''); m.append(buatStiker(isi));
+  } else return;
+  const w=document.createElement('time');
+  w.textContent=new Date(waktu).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+  m.append(w); $('pesan').append(m); gulir();
+}
+function sistem(t){ const d=document.createElement('div'); d.className='sistem'; d.textContent=t; $('pesan').append(d); gulir(); }
+function gulir(){ $('pesan').scrollTop=$('pesan').scrollHeight; }
+
+$('salin').onclick=()=>navigator.clipboard.writeText($('kode').textContent).then(()=>toast('Kode disalin'),()=>toast('Salin manual kodenya'));
+$('sambung').onclick=()=>{
+  const k=$('teman').value.trim().toUpperCase();
+  if(k.length!==6) return toast('Kode harus 6 karakter');
+  if(k===$('kode').textContent) return toast('Itu kodemu sendiri');
+  hubungi(k,kontak()[k]?.nama||'Teman');
+};
+$('keluar').onclick=()=>{ if(conn?.open) conn.send({t:'keluar'}); lupakan(); };
+addEventListener('pagehide',()=>{ conn?.close(); peer?.destroy(); });
+addEventListener('pageshow',e=>{ if(e.persisted) location.reload(); });
+
+function kirimTeks(){
+  const t=$('teks').value.trim();
+  if(!t||!conn?.open) return;
+  conn.send({t:'teks',isi:t}); tampil('teks',t,true); $('teks').value=''; $('emoji').hidden=true;
+}
+$('kirim').onclick=kirimTeks;
+$('teks').onkeydown=e=>{ if(e.key==='Enter') kirimTeks(); };
+
+'😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😜 🤪 🤗 🤭 🤔 😐 😏 😒 🙄 😬 😴 😷 🤒 🥵 🥶 😎 🤩 🥳 😕 😮 😲 🥺 😢 😭 😱 😤 😡 🤯 👍 👎 👌 ✌️ 🤞 👏 🙌 🙏 💪 👋 ❤️ 🧡 💛 💚 💙 💜 💔 🔥 ✨ 🎉 🎂 🎁 🌹 ☕ 🍜 🍕 ⚽ 🎵 📷 🚗 🌙 ☀️'.split(' ').forEach(e=>{
+  const b=document.createElement('button'); b.textContent=e;
+  b.onclick=()=>{ if(!$('teks').disabled) $('teks').value+=e; };
+  $('emoji').append(b);
+});
+$('bukaEmoji').onclick=()=>{ $('stiker').hidden=true; $('emoji').hidden=!$('emoji').hidden; gulir(); };
+
+$('bukaGambar').onclick=()=>$('berkas').click();
+$('berkas').onchange=()=>{
+  const f=$('berkas').files[0]; $('berkas').value='';
+  if(!f) return;
+  const url=URL.createObjectURL(f), g=new Image();
+  g.onload=()=>{
+    const s=Math.min(1,1280/Math.max(g.width,g.height)), c=document.createElement('canvas');
+    c.width=g.width*s; c.height=g.height*s;
+    const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(g,0,0,c.width,c.height);
+    const data=c.toDataURL('image/jpeg',.75);
+    URL.revokeObjectURL(url);
+    if(!conn?.open) return toast('Belum terhubung');
+    conn.send({t:'gambar',isi:data}); tampil('gambar',data,true);
+  };
+  g.onerror=()=>toast('Gambar tidak bisa dibuka');
+  g.src=url;
+};
+
+$('zoom').onclick=()=>$('zoom').hidden=true;
+if(teman){ bukaChat(); aktif(false); muat(); }
+gambarDaftar();
+mulai();
+</script>
+</body>
+</html>
