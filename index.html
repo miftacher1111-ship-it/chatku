@@ -105,6 +105,9 @@ h3{font-size:16px}
 #panggilan{z-index:16}
 .msg time i{font-style:normal;letter-spacing:-3px;margin-left:4px;padding-right:3px;font-size:12px;font-weight:700}
 .msg time i.biru{color:#7ff0ff}.msg.stiker time i.biru{color:#1d9bf0}
+.av,#avatar{overflow:hidden}.av img,#avatar img{width:100%;height:100%;object-fit:cover}
+.profil{display:flex;align-items:center;gap:10px;justify-content:center}
+.teman .av{width:46px;height:46px}
 </style>
 </head>
 <body>
@@ -118,6 +121,8 @@ h3{font-size:16px}
       <button class="chip" id="chipNama">👤 <span id="namaTampil">Nama</span></button>
     </div>
     <div id="menuNama" class="menu" hidden>
+      <div class="profil"><span id="fotoSaya" class="av grad"></span><button class="mini" id="gantiFoto">📷 Foto profil</button></div>
+      <input type="file" id="berkasFoto" accept="image/*" hidden>
       <input id="nama" placeholder="Nama kamu" maxlength="20" autocomplete="off">
       <div class="dua"><button class="mini grad" id="simpanNama">Simpan</button><button class="mini" id="ubahNama">Ubah nama</button></div>
     </div>
@@ -227,7 +232,7 @@ $('chipNama').onclick=()=>{ const m=$('menuNama'); m.hidden=!m.hidden; if(!m.hid
 $('ubahNama').onclick=()=>modeNama(true);
 $('simpanNama').onclick=()=>{
   const n=$('nama').value.trim(); if(!n) return toast('Isi nama dulu');
-  simpan('chatku-nama',n); $('namaTampil').textContent=n; $('menuNama').hidden=true;
+  simpan('chatku-nama',n); $('namaTampil').textContent=n; fotoKu(); $('menuNama').hidden=true;
   if(siap) db.ref('kode/'+kode+'/nama').set(n).catch(()=>{});
   toast('Nama disimpan');
 };
@@ -293,6 +298,32 @@ $('teks').addEventListener('input',()=>{
   clearTimeout(jedaKetik); jedaKetik=setTimeout(berhentiKetik,3000);
 });
 
+/* foto profil */
+const fotoSah=f=>typeof f==='string'&&f.length<60000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(f);
+function pasangFoto(el,nama,foto){
+  el.textContent='';
+  if(fotoSah(foto)){ const i=new Image(); i.src=foto; i.alt=''; el.append(i); }
+  else el.textContent=(nama||'T')[0].toUpperCase();
+}
+const fotoKu=()=>pasangFoto($('fotoSaya'),namaSaya(),ambil('chatku-foto'));
+$('gantiFoto').onclick=()=>$('berkasFoto').click();
+$('berkasFoto').onchange=()=>{
+  const f=$('berkasFoto').files[0]; $('berkasFoto').value=''; if(!f) return;
+  const url=URL.createObjectURL(f), g=new Image();
+  g.onload=async()=>{
+    const c=document.createElement('canvas'), m=Math.min(g.width,g.height); c.width=c.height=160;
+    const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,160,160); x.drawImage(g,(g.width-m)/2,(g.height-m)/2,m,m,0,0,160,160);
+    URL.revokeObjectURL(url);
+    const data=c.toDataURL('image/jpeg',.7);
+    simpan('chatku-foto',data); fotoKu();
+    if(!siap) return toast('Foto tersimpan di HP ini');
+    try{ await db.ref('kode/'+kode+'/foto').set(data); toast('Foto profil disimpan'); }catch(e){ toast('Foto gagal diunggah'); }
+  };
+  g.onerror=()=>toast('Gambar tidak bisa dibuka');
+  g.src=url;
+};
+fotoKu();
+
 /* pesan masuk */
 function kontak(){ try{ return JSON.parse(ambil('chatku-daftar'))||{}; }catch(e){ return {}; } }
 function catatTeman(k,isi){ const d=kontak(); d[k]=Object.assign({nama:'Teman',waktu:0,dibaca:0},d[k],isi); simpan('chatku-daftar',JSON.stringify(d)); gambarDaftar(); }
@@ -303,12 +334,12 @@ function gambarDaftar(){
     const el=(t,c,x)=>{ const e=document.createElement(t); if(c) e.className=c; if(x) e.textContent=x; return e; };
     const b=el('button','teman'), isi=el('span','isi');
     isi.append(el('b','',v.nama),el('small','',v.cuplikan||'Kode '+k));
-    b.append(el('span','av grad',v.nama[0].toUpperCase()),isi);
+    const av=el('span','av grad'); pasangFoto(av,v.nama,v.foto); b.append(av,isi);
     if(v.waktu>v.dibaca) b.append(el('span','titik'));
     b.onclick=()=>hubungi(k); $('daftar').append(b);
   });
 }
-function judul(){ $('lawan').textContent=namaLawan; $('avatar').textContent=namaLawan[0].toUpperCase(); }
+function judul(){ $('lawan').textContent=namaLawan; pasangFoto($('avatar'),namaLawan,kontak()[teman]?.foto); }
 const ringkas=(j,i)=>j==='teks'?String(i).slice(0,60):({gambar:'📷 Gambar',audio:'🎤 Pesan suara',stiker:'🏷️ Stiker'}[j]||'');
 function aktif(ya){ ['telepon','bukaEmoji','bukaStiker','bukaGambar','teks','rekam','kirim'].forEach(i=>$(i).disabled=!ya); }
 function tutupChat(){
@@ -322,7 +353,7 @@ async function hubungi(k){
   if(!data){ teman=''; simpan('chatku-teman',''); $('chat').hidden=true; $('masuk').hidden=false; return toast('Kode tidak ditemukan'); }
   stopRekam(); berhentiKetik(); dengarKetik?.off(); dengarTanda?.off(); dengar?.off(); dengarOnline?.off();
   teman=k; simpan('chatku-teman',k); namaLawan=data.nama||kontak()[k]?.nama||'Teman';
-  catatTeman(k,{nama:namaLawan,dibaca:Date.now()});
+  catatTeman(k,{nama:namaLawan,foto:data.foto||'',dibaca:Date.now()});
   $('masuk').hidden=true; $('chat').hidden=false; $('pesan').textContent=''; online=mengetik=false; statusTeman(); judul(); aktif(true);
   dengarOnline=db.ref('online/'+k);
   dengarOnline.on('value',s=>{ online=!!s.val(); statusTeman(); });
@@ -530,18 +561,19 @@ async function mulai(){
     db=firebase.database();
     kode=ambil('chatku-kode')||buatKode();
     for(let i=0;;i++){
-      try{ await db.ref('kode/'+kode).set({uid,nama:namaSaya()}); break; }
+      try{ await db.ref('kode/'+kode).set({uid,nama:namaSaya(),...(ambil('chatku-foto')&&{foto:ambil('chatku-foto')})}); break; }
       catch(e){ if(i>1) throw e; kode=buatKode(); }
     }
   }catch(e){ $('status').textContent='Gagal menyambung ke Firebase ('+(e.code||e.message)+'). Cek login Anonymous dan aturan database.'; return; }
   simpan('chatku-kode',kode); $('kode').textContent=kode; siap=true;
   $('salin').disabled=$('sambung').disabled=$('undang').disabled=false;
-  $('status').textContent='Siap. Bagikan kodemu atau masukkan kode teman.';
+  $('status').textContent='';
   db.ref('.info/connected').on('value',s=>{ if(s.val()){ const r=db.ref('online/'+kode); r.onDisconnect().remove(); r.set(true); } });
   const awal=Date.now();
   const masuk=s=>{
     const k=s.key, v=s.val();
     tandai(k,{terima:v.waktu});
+    db.ref('kode/'+k+'/foto').once('value').then(f=>{ catatTeman(k,{foto:f.val()||''}); if(k===teman) judul(); }).catch(()=>{});
     catatTeman(k,{nama:v.nama,...(v.cuplikan&&{cuplikan:String(v.cuplikan)}),waktu:Math.max(kontak()[k]?.waktu||0,v.waktu)});
     if(k===teman){ namaLawan=v.nama; judul(); if(!document.hidden) catatTeman(k,{dibaca:Date.now()}); }
     if(v.waktu>awal&&(document.hidden||k!==teman)){
