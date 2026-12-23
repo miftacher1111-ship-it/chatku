@@ -130,224 +130,126 @@ header .ikon{background:#ffffff2e}
 <div id="toast" hidden></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
+const CONFIG={apiKey:"AIzaSyB5SUfwOxaR08JrbfKaANTL5ehdrZlNy3c",authDomain:"chatku-36c67.firebaseapp.com",databaseURL:"https://chatku-36c67-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"chatku-36c67",appId:"1:414863484903:web:93c99b2af92629f247ff42"};
+const ICE=[{urls:'stun:stun.relay.metered.ca:80'},{urls:'turn:global.relay.metered.ca:80',username:'5d890901cd1c2995de4d9239',credential:'Mu2ByV5fV2+uuSJy'},{urls:'turn:global.relay.metered.ca:80?transport=tcp',username:'5d890901cd1c2995de4d9239',credential:'Mu2ByV5fV2+uuSJy'},{urls:'turn:global.relay.metered.ca:443',username:'5d890901cd1c2995de4d9239',credential:'Mu2ByV5fV2+uuSJy'},{urls:'turns:global.relay.metered.ca:443?transport=tcp',username:'5d890901cd1c2995de4d9239',credential:'Mu2ByV5fV2+uuSJy'}];
 const $ = id => document.getElementById(id);
 const PREFIX = 'chatku-app-';
+const ambil=k=>{ try{ return localStorage.getItem(k)||''; }catch(e){ return ''; } };
+const simpan=(k,v)=>{ try{ localStorage.setItem(k,v); }catch(e){} };
+let db, peer, uid, kode='', teman=ambil('chatku-teman'), namaLawan='Teman', siap=false, dengar, dengarOnline;
 let panggil, masukCall, aliran, waktuTelp, mulaiTelp, perekam, batasRekam, mintaMic=false;
-let peer, conn, namaLawan = 'Teman';
 
 function toast(t){ const e=$('toast'); e.textContent=t; e.hidden=false; clearTimeout(e._t); e._t=setTimeout(()=>e.hidden=true,3500); }
 const namaSaya = () => $('nama').value.trim() || 'Teman';
-try{ $('nama').value = localStorage.getItem('chatku-nama') || ''; }catch(e){}
-$('nama').oninput = () => { try{ localStorage.setItem('chatku-nama',$('nama').value); }catch(e){} };
+$('nama').value=ambil('chatku-nama');
+$('nama').oninput=()=>simpan('chatku-nama',$('nama').value);
+function buatKode(){
+  const h='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>h[n%h.length]).join('');
+}
+const jalur=k=>'chat/'+[kode,k].sort().join('/');
 
-const ambil=k=>{ try{ return localStorage.getItem(k)||''; }catch(e){ return ''; } };
-const simpan=(k,v)=>{ try{ localStorage.setItem(k,v); }catch(e){} };
-let teman=ambil('chatku-teman'), ulang;
-namaLawan=ambil('chatku-lawan')||'Teman';
-const db=new Promise(ok=>{ try{ const q=indexedDB.open('chatku',1); q.onupgradeneeded=()=>q.result.createObjectStore('p',{autoIncrement:true}).createIndex('t','teman'); q.onsuccess=()=>ok(q.result); q.onerror=()=>ok(null); }catch(e){ ok(null); } });
-async function catat(jenis,isi,saya){ const d=await db; d?.transaction('p','readwrite').objectStore('p').add({teman,jenis,isi,saya,waktu:Date.now()}); }
-async function muat(){
-  const d=await db, t=teman; $('pesan').textContent='';
-  if(!d) return;
-  const q=d.transaction('p').objectStore('p').index('t').getAll(t);
-  q.onsuccess=()=>{ if(t===teman) q.result.forEach(m=>tampil(m.jenis,m.isi,m.saya,m.waktu,true)); };
-}
+/* daftar teman */
 function kontak(){ try{ return JSON.parse(ambil('chatku-daftar'))||{}; }catch(e){ return {}; } }
-function catatTeman(){
-  if(!teman) return;
-  const d=kontak(); d[teman]={nama:namaLawan,waktu:Date.now()}; simpan('chatku-daftar',JSON.stringify(d)); gambarDaftar();
-}
+function catatTeman(k,isi){ const d=kontak(); d[k]=Object.assign({nama:'Teman',waktu:0,dibaca:0},d[k],isi); simpan('chatku-daftar',JSON.stringify(d)); gambarDaftar(); }
 function gambarDaftar(){
   const d=Object.entries(kontak()).sort((a,b)=>b[1].waktu-a[1].waktu);
   $('riwayat').hidden=!d.length; $('daftar').textContent='';
   d.forEach(([k,v])=>{
     const b=document.createElement('button'), a=document.createElement('span'), n=document.createElement('span');
-    b.className='teman'; a.className='av grad'; a.textContent=v.nama[0].toUpperCase(); n.textContent=v.nama+' · '+k;
-    b.append(a,n); b.onclick=()=>hubungi(k,v.nama); $('daftar').append(b);
+    b.className='teman'; a.className='av grad'; a.textContent=v.nama[0].toUpperCase();
+    n.textContent=v.nama+' · '+k+(v.waktu>v.dibaca?'  🔴 baru':'');
+    b.append(a,n); b.onclick=()=>hubungi(k); $('daftar').append(b);
   });
 }
-function hubungi(k,nama){
-  if(!peer?.open) return toast('Tunggu, masih menghubungkan ke server');
-  akhiriTelp(); stopRekam();
-  if(conn){ const c=conn; conn=null; c.close(); }
-  teman=k; simpan('chatku-teman',k); namaLawan=nama;
-  $('status').textContent='Menghubungkan…';
-  bukaChat(); aktif(false); muat(); sambungkan();
+function judul(){ $('lawan').textContent=namaLawan; $('avatar').textContent=namaLawan[0].toUpperCase(); }
+function aktif(ya){ ['telepon','bukaEmoji','bukaStiker','bukaGambar','teks','rekam','kirim'].forEach(i=>$(i).disabled=!ya); }
+function tutupChat(){
+  stopRekam(); dengar?.off(); dengarOnline?.off(); teman=''; simpan('chatku-teman','');
+  $('chat').hidden=true; $('masuk').hidden=false; gambarDaftar();
 }
-function bukaChat(){
-  $('masuk').hidden=true; $('chat').hidden=false;
-  $('lawan').textContent=namaLawan; $('avatar').textContent=namaLawan[0].toUpperCase();
+async function hubungi(k){
+  if(!siap) return toast('Tunggu, masih menyambung ke server');
+  let data;
+  try{ data=(await db.ref('kode/'+k).once('value')).val(); }catch(e){ return toast('Gagal memeriksa kode'); }
+  if(!data){ teman=''; simpan('chatku-teman',''); $('chat').hidden=true; $('masuk').hidden=false; return toast('Kode tidak ditemukan'); }
+  stopRekam(); dengar?.off(); dengarOnline?.off();
+  teman=k; simpan('chatku-teman',k); namaLawan=data.nama||kontak()[k]?.nama||'Teman';
+  catatTeman(k,{nama:namaLawan,dibaca:Date.now()});
+  $('masuk').hidden=true; $('chat').hidden=false; $('pesan').textContent=''; $('ket').textContent='Offline'; judul(); aktif(true);
+  dengarOnline=db.ref('online/'+k);
+  dengarOnline.on('value',s=>$('ket').textContent=s.val()?'Online':'Offline');
+  dengar=db.ref(jalur(k)).limitToLast(50);
+  dengar.on('child_added',s=>{
+    const m=s.val(); tampil(m.jenis,m.isi,m.dari===kode,m.waktu);
+    const lama=kontak()[k]; const w=Math.max(lama?.waktu||0,m.waktu);
+    catatTeman(k,{waktu:w,dibaca:Math.max(w,Date.now())});
+  },()=>toast('Tidak bisa membaca pesan. Cek aturan database.'));
 }
-function sambungkan(){
-  clearTimeout(ulang);
-  if(!teman||!peer||peer.destroyed||conn?.open) return;
-  if(!peer.open){ ulang=setTimeout(sambungkan,2000); return; }
-  const c=peer.connect(PREFIX+teman,{reliable:true}); pasang(c);
-  ulang=setTimeout(()=>{ if(conn===c&&!c.open){ conn=null; c.close(); sambungkan(); } },10000);
-}
-function lupakan(){
-  akhiriTelp(); stopRekam();
-  clearTimeout(ulang); teman=''; simpan('chatku-teman','');
-
-  const c=conn; conn=null; if(c) setTimeout(()=>c.close(),300);
-  $('chat').hidden=true; $('masuk').hidden=false; $('sambung').disabled=false;
-  $('status').textContent='Siap. Bagikan kodemu atau masukkan kode teman.';
-}
-
-function buatKode(){
-  const huruf='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  return Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>huruf[n%huruf.length]).join('');
-}
-
-function mulai(){
-  if(!window.Peer){ $('status').textContent='Gagal memuat PeerJS. Periksa internet lalu muat ulang.'; return; }
-  const kode=ambil('chatku-kode')||buatKode(); simpan('chatku-kode',kode);
-  $('kode').textContent=kode;
-  peer=new Peer(PREFIX+kode,{config:{iceServers:[{urls:'stun:stun.relay.metered.ca:80'},{urls:'turn:global.relay.metered.ca:80',username:'5d890901cd1c2995de4d9239',credential:'Mu2ByV5fV2+uuSJy'},{urls:'turn:global.relay.metered.ca:80?transport=tcp',username:'5d890901cd1c2995de4d9239',credential:'Mu2ByV5fV2+uuSJy'},{urls:'turn:global.relay.metered.ca:443',username:'5d890901cd1c2995de4d9239',credential:'Mu2ByV5fV2+uuSJy'},{urls:'turns:global.relay.metered.ca:443?transport=tcp',username:'5d890901cd1c2995de4d9239',credential:'Mu2ByV5fV2+uuSJy'}]}});
-  peer.on('open',()=>{ $('salin').disabled=$('sambung').disabled=$('undang').disabled=false; $('status').textContent='Siap. Bagikan kodemu atau masukkan kode teman.'; sambungkan(); });
-  peer.on('connection',c=>{
-    const k=c.peer.slice(PREFIX.length);
-    if(teman && k!==teman){ c.on('open',()=>{ c.send({t:'sibuk'}); setTimeout(()=>c.close(),500); }); return; }
-    // keduanya menyambung bersamaan: pakai sambungan dari kode yang lebih kecil
-    if(conn && !conn.open && conn.peer===c.peer && peer.id<c.peer){ c.on('open',()=>c.close()); return; }
-    const lama=conn; conn=null; if(lama){ akhiriTelp(); stopRekam(); lama.close(); }
-    pasang(c);
-  });
-  peer.on('call',call=>{
-    if(!conn || call.peer!==conn.peer || panggil || masukCall){ call.close(); return; }
-    masukCall=call; call.on('close',akhiriTelp);
-    layarTelp('Panggilan suara masuk…',true);
-  });
-  peer.on('disconnected',()=>{ setTimeout(()=>{ if(!peer.destroyed&&peer.disconnected) peer.reconnect(); },2000); });
-  peer.on('error',e=>{
-    if(e.type==='unavailable-id'){ peer.destroy(); $('status').textContent='Memulihkan sesi…'; setTimeout(mulai,3000); return; }
-    if(e.type==='peer-unavailable'){ conn=null; $('status').textContent='Teman belum online, mencoba lagi…'; aktif(false); clearTimeout(ulang); ulang=setTimeout(sambungkan,4000); return; }
-    toast('Gangguan koneksi: '+e.type);
-  });
+async function kirim(jenis,isi){
+  if(!teman) return;
+  const k=teman;
+  try{
+    await db.ref(jalur(k)).push({dari:kode,jenis,isi,waktu:firebase.database.ServerValue.TIMESTAMP});
+    await db.ref('masuk/'+k+'/'+kode).set({nama:namaSaya(),waktu:firebase.database.ServerValue.TIMESTAMP});
+  }catch(e){ toast('Pesan gagal dikirim'); }
 }
 
-function pasang(c){
-  conn=c;
-  c.on('open',()=>{
-    if(conn!==c) return;
-    clearTimeout(ulang);
-    const k=c.peer.slice(PREFIX.length), baru=k!==teman;
-    if(baru){ teman=k; simpan('chatku-teman',k); namaLawan='Teman'; muat(); }
-    c.send({t:'halo',nama:namaSaya()});
-    catatTeman();
-    bukaChat(); aktif(true);
-  });
-  c.on('data',d=>{ if(conn===c) terima(d); });
-  c.on('close',()=>{ if(conn!==c) return; conn=null;aktif(false); ulang=setTimeout(sambungkan,3000); });
-  c.on('error',()=>toast('Pesan gagal dikirim'));
+/* tampilan pesan */
+function tampil(jenis,isi,saya,waktu){
+  const m=document.createElement('div');
+  m.className='msg'+(saya?' saya grad':'');
+  if(jenis==='teks') m.textContent=isi;
+  else if(jenis==='gambar' && /^data:image\//.test(isi)){
+    const g=new Image(); g.src=isi; g.alt='Gambar'; g.onload=gulir;
+    g.onclick=()=>{ $('zoom').firstElementChild.src=isi; $('zoom').hidden=false; }; m.append(g);
+  } else if(jenis==='audio' && /^data:(audio|video)\//.test(isi)){
+    const a=document.createElement('audio'); a.controls=true; a.src=isi; m.append(a);
+  } else if(jenis==='stiker' && STIKER[isi]){
+    m.className='msg stiker'+(saya?' kanan':''); m.append(buatStiker(isi));
+  } else return;
+  const w=document.createElement('time');
+  w.textContent=new Date(waktu).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+  m.append(w); $('pesan').append(m); gulir();
 }
+function gulir(){ $('pesan').scrollTop=$('pesan').scrollHeight; }
+const kedata=b=>new Promise((ok,no)=>{ const f=new FileReader(); f.onload=()=>ok(f.result); f.onerror=no; f.readAsDataURL(b); });
 
-function aktif(ya){
-  if(!ya){ akhiriTelp(); stopRekam(); }
-  ['telepon','bukaEmoji','bukaStiker','bukaGambar','teks','rekam','kirim'].forEach(i=>$(i).disabled=!ya);
-  $('ket').textContent=ya?'Online':'Menyambungkan ulang…';
-  $('sambung').disabled=!peer?.open;
-}
-
-function terima(d){
-  if(!d) return;
-  if(d.t==='halo'){ namaLawan=String(d.nama).slice(0,20)||'Teman'; simpan('chatku-lawan',namaLawan); catatTeman(); bukaChat(); }
-  else if(d.t==='teks') tampil('teks',String(d.isi),false);
-  else if(d.t==='gambar' && /^data:image\/jpeg;base64,/.test(d.isi)) tampil('gambar',d.isi,false);
-  else if(d.t==='stiker' && STIKER[d.isi]) tampil('stiker',d.isi,false);
-  else if(d.t==='audio') tampil('audio',new Blob([d.isi],{type:d.mime}),false);
-  else if(d.t==='tutup') akhiriTelp();
-  else if(d.t==='sibuk'){ toast('Teman sedang mengobrol dengan orang lain'); lupakan(); }
-  else if(d.t==='keluar'){ toast(namaLawan+' keluar dari obrolan'); lupakan(); }
-}
-
+function kirimTeks(){ const t=$('teks').value.trim(); if(!t) return; $('teks').value=''; $('emoji').hidden=true; kirim('teks',t); }
+$('kirim').onclick=kirimTeks;
+$('teks').onkeydown=e=>{ if(e.key==='Enter') kirimTeks(); };
+'😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😜 🤪 🤗 🤭 🤔 😐 😏 😒 🙄 😬 😴 😷 🤒 🥵 🥶 😎 🤩 🥳 😕 😮 😲 🥺 😢 😭 😱 😤 😡 🤯 👍 👎 👌 ✌️ 🤞 👏 🙌 🙏 💪 👋 ❤️ 🧡 💛 💚 💙 💜 💔 🔥 ✨ 🎉 🎂 🎁 🌹 ☕ 🍜 🍕 ⚽ 🎵 📷 🚗 🌙 ☀️'.split(' ').forEach(e=>{
+  const b=document.createElement('button'); b.textContent=e; b.onclick=()=>$('teks').value+=e; $('emoji').append(b);
+});
 const STIKER=[['🥰','Sayang'],['😘','Muach'],['🤗','Peluk'],['🥺','Kangen'],['😂','Wkwkwk'],['😎','Siap!'],['👍','Oke'],['🙏','Maaf ya'],['😴','Met bobo'],['☀️','Met pagi'],['🍜','Udah makan?'],['😤','Ngambek'],['😭','Huhuhu'],['🎉','Selamat!'],['🤔','Lagi apa?'],['❤️','I love you']];
 function buatStiker(i){
   const d=document.createElement('div'); d.className='stk w'+i%4;
   const e=document.createElement('span'), t=document.createElement('b');
   e.textContent=STIKER[i][0]; t.textContent=STIKER[i][1]; d.append(e,t); return d;
 }
-STIKER.forEach((x,i)=>{
-  const b=document.createElement('button'); b.append(buatStiker(i));
-  b.onclick=()=>{ if(!conn?.open) return; conn.send({t:'stiker',isi:i}); tampil('stiker',i,true); $('stiker').hidden=true; };
-  $('stiker').append(b);
-});
-$('bukaStiker').onclick=()=>{ $('emoji').hidden=true; $('stiker').hidden=!$('stiker').hidden; gulir(); };
-
-function tampil(jenis,isi,saya,waktu=Date.now(),lama=false){
-  if(!lama) catat(jenis,isi,saya);
-  const m=document.createElement('div');
-  m.className='msg'+(saya?' saya grad':'');
-  if(jenis==='teks') m.textContent=isi;
-  else if(jenis==='gambar'){
-    const g=new Image(); g.src=isi; g.alt='Gambar';
-    g.onload=gulir;
-    g.onclick=()=>{ $('zoom').firstElementChild.src=isi; $('zoom').hidden=false; };
-    m.append(g);
-  } else if(jenis==='stiker' && STIKER[isi]){
-    m.className='msg stiker'+(saya?' kanan':''); m.append(buatStiker(isi));
-  } else if(jenis==='audio'){
-    const a=document.createElement('audio'); a.controls=true; a.src=URL.createObjectURL(isi); m.append(a);
-  } else return;
-  const w=document.createElement('time');
-  w.textContent=new Date(waktu).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
-  m.append(w); $('pesan').append(m); gulir();
-}
-function sistem(t){ const d=document.createElement('div'); d.className='sistem'; d.textContent=t; $('pesan').append(d); gulir(); }
-function gulir(){ $('pesan').scrollTop=$('pesan').scrollHeight; }
-
-$('undang').onclick=async()=>{
-  const link=location.origin+location.pathname+'?teman='+$('kode').textContent;
-  try{
-    if(navigator.share) await navigator.share({title:'Chatku',text:namaSaya()+' mengajakmu ngobrol di Chatku',url:link});
-    else { await navigator.clipboard.writeText(link); toast('Link disalin, kirim ke temanmu'); }
-  }catch(e){ if(e.name!=='AbortError') prompt('Salin link ini:',link); }
-};
-$('salin').onclick=()=>navigator.clipboard.writeText($('kode').textContent).then(()=>toast('Kode disalin'),()=>toast('Salin manual kodenya'));
-$('sambung').onclick=()=>{
-  const k=$('teman').value.trim().toUpperCase();
-  if(k.length!==6) return toast('Kode harus 6 karakter');
-  if(k===$('kode').textContent) return toast('Itu kodemu sendiri');
-  hubungi(k,kontak()[k]?.nama||'Teman');
-};
-$('keluar').onclick=()=>{ if(conn?.open) conn.send({t:'keluar'}); lupakan(); };
-addEventListener('pagehide',()=>{ conn?.close(); peer?.destroy(); });
-addEventListener('pageshow',e=>{ if(e.persisted) location.reload(); });
-
-function kirimTeks(){
-  const t=$('teks').value.trim();
-  if(!t||!conn?.open) return;
-  conn.send({t:'teks',isi:t}); tampil('teks',t,true); $('teks').value=''; $('emoji').hidden=true;
-}
-$('kirim').onclick=kirimTeks;
-$('teks').onkeydown=e=>{ if(e.key==='Enter') kirimTeks(); };
-
-'😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😜 🤪 🤗 🤭 🤔 😐 😏 😒 🙄 😬 😴 😷 🤒 🥵 🥶 😎 🤩 🥳 😕 😮 😲 🥺 😢 😭 😱 😤 😡 🤯 👍 👎 👌 ✌️ 🤞 👏 🙌 🙏 💪 👋 ❤️ 🧡 💛 💚 💙 💜 💔 🔥 ✨ 🎉 🎂 🎁 🌹 ☕ 🍜 🍕 ⚽ 🎵 📷 🚗 🌙 ☀️'.split(' ').forEach(e=>{
-  const b=document.createElement('button'); b.textContent=e;
-  b.onclick=()=>{ if(!$('teks').disabled) $('teks').value+=e; };
-  $('emoji').append(b);
-});
+STIKER.forEach((x,i)=>{ const b=document.createElement('button'); b.append(buatStiker(i)); b.onclick=()=>{ $('stiker').hidden=true; kirim('stiker',i); }; $('stiker').append(b); });
 $('bukaEmoji').onclick=()=>{ $('stiker').hidden=true; $('emoji').hidden=!$('emoji').hidden; gulir(); };
-
+$('bukaStiker').onclick=()=>{ $('emoji').hidden=true; $('stiker').hidden=!$('stiker').hidden; gulir(); };
 $('bukaGambar').onclick=()=>$('berkas').click();
 $('berkas').onchange=()=>{
-  const f=$('berkas').files[0]; $('berkas').value='';
-  if(!f) return;
-  const url=URL.createObjectURL(f), g=new Image();
+  const f=$('berkas').files[0]; $('berkas').value=''; if(!f) return;
+  const url=URL.createObjectURL(f), g=new Image(), tujuan=teman;
   g.onload=()=>{
-    const s=Math.min(1,1280/Math.max(g.width,g.height)), c=document.createElement('canvas');
+    const s=Math.min(1,1024/Math.max(g.width,g.height)), c=document.createElement('canvas');
     c.width=g.width*s; c.height=g.height*s;
     const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(g,0,0,c.width,c.height);
-    const data=c.toDataURL('image/jpeg',.75);
     URL.revokeObjectURL(url);
-    if(!conn?.open) return toast('Belum terhubung');
-    conn.send({t:'gambar',isi:data}); tampil('gambar',data,true);
+    if(tujuan===teman) kirim('gambar',c.toDataURL('image/jpeg',.65));
   };
   g.onerror=()=>toast('Gambar tidak bisa dibuka');
   g.src=url;
 };
 
+/* pesan suara */
 async function mic(){
   try{ return await navigator.mediaDevices.getUserMedia({audio:true}); }
   catch(e){ toast('Mikrofon ditolak ('+(e.name||'tidak didukung')+'). Izinkan mikrofon di browser.'); return null; }
@@ -356,25 +258,27 @@ function stopRekam(){ if(perekam?.state==='recording') perekam.stop(); }
 $('rekam').onclick=async()=>{
   if(perekam?.state==='recording') return stopRekam();
   if(mintaMic||panggil||masukCall) return;
-  const tujuan=conn;
+  const tujuan=teman;
   mintaMic=true; const s=await mic(); mintaMic=false;
   if(!s) return;
-  if(!window.MediaRecorder||tujuan!==conn){ s.getTracks().forEach(t=>t.stop()); return toast('Tidak bisa merekam, coba lagi'); }
+  if(!window.MediaRecorder||tujuan!==teman){ s.getTracks().forEach(t=>t.stop()); return toast('Tidak bisa merekam, coba lagi'); }
   const potongan=[];
-  perekam=new MediaRecorder(s);
+  perekam=new MediaRecorder(s,{audioBitsPerSecond:24000});
   perekam.ondataavailable=e=>potongan.push(e.data);
   perekam.onstop=async()=>{
     clearTimeout(batasRekam); s.getTracks().forEach(t=>t.stop()); $('rekam').classList.remove('aktif');
-    const blob=new Blob(potongan,{type:perekam.mimeType}), isi=await blob.arrayBuffer();
-    if(!tujuan?.open||tujuan!==conn) return toast('Pesan suara tidak terkirim');
-    tujuan.send({t:'audio',mime:blob.type,isi}); tampil('audio',blob,true);
+    const data=await kedata(new Blob(potongan,{type:perekam.mimeType.split(';')[0]}));
+    if(tujuan!==teman) return toast('Pesan suara tidak terkirim');
+    if(data.length>1400000) return toast('Rekaman terlalu panjang');
+    kirim('audio',data);
   };
   perekam.start(); $('rekam').classList.add('aktif'); toast('Merekam… ketuk 🎤 lagi untuk mengirim');
   batasRekam=setTimeout(stopRekam,60000);
 };
 
-function layarTelp(teks,masuk){
-  $('panggilan').hidden=false; $('namaTelp').textContent=namaLawan; $('statusTelp').textContent=teks;
+/* telepon (PeerJS) */
+function layarTelp(nama,teks,masuk){
+  $('panggilan').hidden=false; $('namaTelp').textContent=nama; $('statusTelp').textContent=teks;
   $('angkat').hidden=!masuk; $('bisu').hidden=masuk; $('bisu').textContent='🎙️';
 }
 function dengarkan(call){
@@ -386,13 +290,22 @@ function dengarkan(call){
   });
   call.on('close',akhiriTelp); call.on('error',akhiriTelp);
 }
+function akhiriTelp(){
+  const a=panggil, b=masukCall; panggil=masukCall=null;
+  a?.close(); b?.close();
+  aliran?.getTracks().forEach(t=>t.stop()); aliran=null;
+  clearInterval(waktuTelp); waktuTelp=null;
+  $('suara').srcObject=null; $('panggilan').hidden=true;
+}
+let lawanTelp='';
 $('telepon').onclick=async()=>{
-  if(!conn?.open||panggil||masukCall||mintaMic) return;
-  stopRekam();
+  if(!teman||panggil||masukCall||mintaMic) return;
+  if(!peer?.open) return toast('Server telepon belum tersambung');
+  stopRekam(); const k=teman;
   mintaMic=true; const s=await mic(); mintaMic=false;
   if(!s) return;
-  if(!conn?.open||masukCall){ s.getTracks().forEach(t=>t.stop()); return; }
-  aliran=s; panggil=peer.call(conn.peer,s); dengarkan(panggil); layarTelp('Memanggil…',false);
+  if(k!==teman||masukCall){ s.getTracks().forEach(t=>t.stop()); return; }
+  lawanTelp=k; aliran=s; panggil=peer.call(PREFIX+k,s); dengarkan(panggil); layarTelp(namaLawan,'Memanggil…',false);
 };
 $('angkat').onclick=async()=>{
   const call=masukCall; if(!call) return;
@@ -401,30 +314,78 @@ $('angkat').onclick=async()=>{
   if(masukCall!==call){ s?.getTracks().forEach(t=>t.stop()); return; }
   if(!s){ $('tutup').click(); return; }
   aliran=s; panggil=call; masukCall=null;
-  layarTelp('Menyambungkan…',false); dengarkan(call); call.answer(s);
+  layarTelp($('namaTelp').textContent,'Menyambungkan…',false); dengarkan(call); call.answer(s);
 };
-$('bisu').onclick=()=>{
-  const t=aliran?.getAudioTracks()[0]; if(!t) return;
-  t.enabled=!t.enabled; $('bisu').textContent=t.enabled?'🎙️':'🔇';
+$('bisu').onclick=()=>{ const t=aliran?.getAudioTracks()[0]; if(!t) return; t.enabled=!t.enabled; $('bisu').textContent=t.enabled?'🎙️':'🔇'; };
+$('tutup').onclick=()=>{
+  if(lawanTelp) db.ref('tutup/'+lawanTelp).set({dari:kode,waktu:firebase.database.ServerValue.TIMESTAMP}).catch(()=>{});
+  akhiriTelp();
 };
-function akhiriTelp(){
-  const a=panggil, b=masukCall; panggil=masukCall=null;
-  a?.close(); b?.close();
-  aliran?.getTracks().forEach(t=>t.stop()); aliran=null;
-  clearInterval(waktuTelp); waktuTelp=null;
-  $('suara').srcObject=null; $('panggilan').hidden=true;
+function mulaiPeer(){
+  if(!window.Peer) return;
+  peer=new Peer(PREFIX+kode,{config:{iceServers:ICE}});
+  peer.on('call',call=>{
+    const k=call.peer.slice(PREFIX.length);
+    if(!kontak()[k]||panggil||masukCall){ call.close(); return; }
+    lawanTelp=k; masukCall=call; call.on('close',akhiriTelp);
+    layarTelp(kontak()[k].nama,'Panggilan suara masuk…',true);
+  });
+  peer.on('disconnected',()=>setTimeout(()=>{ if(!peer.destroyed&&peer.disconnected) peer.reconnect(); },2000));
+  peer.on('error',e=>{
+    if(e.type==='unavailable-id'){ peer.destroy(); setTimeout(mulaiPeer,3000); return; }
+    if(e.type==='peer-unavailable'){ akhiriTelp(); toast('Teman sedang tidak membuka Chatku'); }
+  });
 }
-$('tutup').onclick=()=>{ if(conn?.open) conn.send({t:'tutup'}); akhiriTelp(); };
 
+/* halaman depan */
+$('keluar').onclick=tutupChat;
 $('zoom').onclick=()=>$('zoom').hidden=true;
-const diundang=(new URLSearchParams(location.search).get('teman')||'').toUpperCase();
-if(diundang){
-  history.replaceState(null,'',location.pathname);
-  if(/^[A-Z0-9]{6}$/.test(diundang) && diundang!==ambil('chatku-kode')){
-    teman=diundang; simpan('chatku-teman',teman); namaLawan=kontak()[teman]?.nama||'Teman';
-  }
+$('salin').onclick=()=>navigator.clipboard.writeText(kode).then(()=>toast('Kode disalin'),()=>toast('Salin manual kodenya'));
+$('undang').onclick=async()=>{
+  const link=location.origin+location.pathname+'?teman='+kode;
+  try{
+    if(navigator.share) await navigator.share({title:'Chatku',text:namaSaya()+' mengajakmu ngobrol di Chatku',url:link});
+    else { await navigator.clipboard.writeText(link); toast('Link disalin, kirim ke temanmu'); }
+  }catch(e){ if(e.name!=='AbortError') prompt('Salin link ini:',link); }
+};
+$('sambung').onclick=()=>{
+  const k=$('teman').value.trim().toUpperCase();
+  if(!/^[A-Z0-9]{6}$/.test(k)) return toast('Kode harus 6 karakter');
+  if(k===kode) return toast('Itu kodemu sendiri');
+  hubungi(k);
+};
+$('nama').onchange=()=>{ if(siap) db.ref('kode/'+kode+'/nama').set(namaSaya()).catch(()=>{}); };
+
+async function mulai(){
+  if(!window.firebase){ $('status').textContent='Gagal memuat Firebase. Periksa internet lalu muat ulang.'; return; }
+  try{
+    firebase.initializeApp(CONFIG);
+    uid=(await firebase.auth().signInAnonymously()).user.uid;
+    db=firebase.database();
+    kode=ambil('chatku-kode')||buatKode();
+    for(let i=0;;i++){
+      try{ await db.ref('kode/'+kode).set({uid,nama:namaSaya()}); break; }
+      catch(e){ if(i>1) throw e; kode=buatKode(); }
+    }
+  }catch(e){ $('status').textContent='Gagal menyambung ke Firebase ('+(e.code||e.message)+'). Cek login Anonymous dan aturan database.'; return; }
+  simpan('chatku-kode',kode); $('kode').textContent=kode; siap=true;
+  $('salin').disabled=$('sambung').disabled=$('undang').disabled=false;
+  $('status').textContent='Siap. Bagikan kodemu atau masukkan kode teman.';
+  db.ref('.info/connected').on('value',s=>{ if(s.val()){ const r=db.ref('online/'+kode); r.onDisconnect().remove(); r.set(true); } });
+  const masuk=s=>{
+    const k=s.key, v=s.val();
+    catatTeman(k,{nama:v.nama,waktu:Math.max(kontak()[k]?.waktu||0,v.waktu)});
+    if(k===teman){ namaLawan=v.nama; judul(); catatTeman(k,{dibaca:Date.now()}); }
+  };
+  db.ref('masuk/'+kode).on('child_added',masuk); db.ref('masuk/'+kode).on('child_changed',masuk);
+  const awal=Date.now();
+  db.ref('tutup/'+kode).on('value',s=>{ const v=s.val(); if(v&&v.waktu>awal-2000&&v.dari===lawanTelp) akhiriTelp(); });
+  mulaiPeer();
+  const diundang=(new URLSearchParams(location.search).get('teman')||'').toUpperCase();
+  if(diundang) history.replaceState(null,'',location.pathname);
+  const tuju=/^[A-Z0-9]{6}$/.test(diundang)&&diundang!==kode?diundang:teman;
+  if(tuju) hubungi(tuju);
 }
-if(teman){ bukaChat(); aktif(false); muat(); }
 gambarDaftar();
 mulai();
 </script>
