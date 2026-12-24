@@ -655,7 +655,7 @@ function layarTelp(nama,teks,masuk){
 }
 function dengarkan(call){
   call.on('stream',s=>{
-    $('suara').srcObject=s; $('suara').play().catch(()=>{});
+    memanggil=false; $('suara').srcObject=s; $('suara').play().catch(()=>{});
     if(waktuTelp) return;
     mulaiTelp=Date.now();
     waktuTelp=setInterval(()=>{ const d=Math.floor((Date.now()-mulaiTelp)/1000); $('statusTelp').textContent=String(d/60|0).padStart(2,'0')+':'+String(d%60).padStart(2,'0'); },500);
@@ -663,13 +663,20 @@ function dengarkan(call){
   call.on('close',akhiriTelp); call.on('error',akhiriTelp);
 }
 function akhiriTelp(){
+  memanggil=false;
   const a=panggil, b=masukCall; panggil=masukCall=null;
   a?.close(); b?.close();
   aliran?.getTracks().forEach(t=>t.stop()); aliran=null;
   clearInterval(waktuTelp); waktuTelp=null;
   $('suara').srcObject=null; $('panggilan').hidden=true;
 }
-let lawanTelp='';
+let lawanTelp='', memanggil=false;
+/* panggilan tidak tersambung: kirim pesan supaya teman dapat notifikasi */
+function panggilanGagal(){
+  if(!memanggil) return;
+  memanggil=false;
+  if(teman&&teman===lawanTelp) kirim('teks','📞 Mencoba meneleponmu');
+}
 $('telepon').onclick=async()=>{
   if(!teman||panggil||masukCall||mintaMic) return;
   if(!peer?.open) return toast('Server telepon belum tersambung');
@@ -677,7 +684,7 @@ $('telepon').onclick=async()=>{
   mintaMic=true; const s=await mic(); mintaMic=false;
   if(!s) return;
   if(k!==teman||masukCall){ s.getTracks().forEach(t=>t.stop()); return; }
-  lawanTelp=k; aliran=s; panggil=peer.call(PREFIX+k,s); dengarkan(panggil); layarTelp(namaLawan,'Memanggil…',false);
+  lawanTelp=k; aliran=s; panggil=peer.call(PREFIX+k,s); memanggil=true; dengarkan(panggil); layarTelp(namaLawan,'Memanggil…',false);
 };
 $('angkat').onclick=async()=>{
   const call=masukCall; if(!call) return;
@@ -691,7 +698,7 @@ $('angkat').onclick=async()=>{
 $('bisu').onclick=()=>{ const t=aliran?.getAudioTracks()[0]; if(!t) return; t.enabled=!t.enabled; $('bisu').textContent=t.enabled?'🎙️':'🔇'; };
 $('tutup').onclick=()=>{
   if(lawanTelp) db.ref('tutup/'+lawanTelp).set({dari:kode,waktu:firebase.database.ServerValue.TIMESTAMP}).catch(()=>{});
-  akhiriTelp();
+  panggilanGagal(); akhiriTelp();
 };
 function mulaiPeer(){
   if(!window.Peer) return;
@@ -706,7 +713,7 @@ function mulaiPeer(){
   peer.on('disconnected',()=>setTimeout(()=>{ if(!peer.destroyed&&peer.disconnected) peer.reconnect(); },2000));
   peer.on('error',e=>{
     if(e.type==='unavailable-id'){ peer.destroy(); setTimeout(mulaiPeer,3000); return; }
-    if(e.type==='peer-unavailable'){ akhiriTelp(); toast('Teman sedang tidak membuka Chatku'); }
+    if(e.type==='peer-unavailable'){ panggilanGagal(); akhiriTelp(); toast('Teman sedang tidak membuka Chatku'); }
   });
 }
 
