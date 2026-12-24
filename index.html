@@ -278,6 +278,7 @@ if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(
 const izin=()=>window.Notification&&Notification.permission==='granted'&&ambil('chatku-notif')!=='mati';
 function ikonNotif(){ $('notif').textContent=izin()?'🔔':'🔕'; }
 $('notif').onclick=async()=>{
+  if(window.Android) return notifApk(ambil('chatku-notif')==='mati');
   if(!window.Notification||!sw) return toast('Notifikasi tidak didukung di sini. Buka lewat link di Chrome, atau dari Layar Utama di iPhone.');
   if(izin()){ simpan('chatku-notif','mati'); toast('Notifikasi dimatikan'); }
   else if(await Notification.requestPermission()==='granted'){ simpan('chatku-notif','nyala'); beritahu('Chatku','Notifikasi aktif'); }
@@ -288,6 +289,29 @@ function beritahu(judulnya,isi){
   if(izin()&&sw) sw.showNotification(judulnya,{body:isi,icon:'icon-192.png',tag:judulnya,renotify:true,vibrate:[150,80,150]}).catch(()=>{});
 }
 ikonNotif();
+
+/* notifikasi APK (push) */
+let urlNotif='';
+async function notifApk(nyala){
+  simpan('chatku-notif',nyala?'nyala':'mati');
+  $('notif').textContent=nyala?'🔔':'🔕';
+  if(!db||!siap) return;
+  const r=db.ref('fcm/'+kode);
+  if(!nyala){ await r.remove().catch(()=>{}); return toast('Notifikasi dimatikan'); }
+  for(let i=0;i<20;i++){
+    const token=window.Android.token();
+    if(token){ try{ await r.set({token,rahasia:!!ambil('chatku-pin')}); }catch(e){ toast('Notifikasi gagal disimpan. Cek aturan database.'); } return; }
+    await new Promise(ok=>setTimeout(ok,500));
+  }
+  toast('Token notifikasi belum ada. Buka ulang aplikasinya.');
+}
+async function kirimNotif(data){
+  if(!urlNotif) return;
+  try{
+    const idToken=await firebase.auth().currentUser.getIdToken();
+    await fetch(urlNotif,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken,dari:kode,...data})});
+  }catch(e){ console.warn('notif',e); }
+}
 
 /* kunci PIN */
 let tahap='', pinBaru='', sembunyi=0;
@@ -311,7 +335,7 @@ $('okPin').onclick=async()=>{
     if(await acak(p)!==ambil('chatku-pin')){ $('isiPin').value=''; return toast('PIN salah'); }
     if(tahap==='hapus'){ simpan('chatku-pin',''); toast('Kunci PIN dimatikan'); }
   }
-  $('kunci').hidden=true; ikonPin(); if(db) tandaiBaca();
+  $('kunci').hidden=true; ikonPin(); if(window.Android) notifApk(ambil('chatku-notif')!=='mati'); if(db) tandaiBaca();
 };
 $('isiPin').onkeydown=e=>{ if(e.key==='Enter') $('okPin').click(); };
 ikonPin(); if(ambil('chatku-pin')) layarPin('buka');
@@ -429,6 +453,7 @@ async function kirim(jenis,isi){
     const ringkasan={nama:namaSaya(),cuplikan:ringkas(jenis,isi),waktu};
     if(g) await db.ref('grup/'+g+'/akhir').set({dari:kode,...ringkasan});
     else await db.ref('masuk/'+k+'/'+kode).set(ringkasan);
+    kirimNotif(g?{grup:g}:{ke:k});
   }catch(e){ toast('Pesan gagal dikirim. Cek aturan database.'); }
 }
 
@@ -734,6 +759,8 @@ async function mulai(){
   db.ref('masuk/'+kode).on('child_added',masuk); db.ref('masuk/'+kode).on('child_changed',masuk);
   db.ref('tutup/'+kode).on('value',s=>{ const v=s.val(); if(v&&v.waktu>awal-2000&&v.dari===lawanTelp) akhiriTelp(); });
   mulaiPeer();
+  db.ref('config/notifUrl').on('value',s=>{ urlNotif=String(s.val()||''); },()=>{});
+  if(window.Android) notifApk(ambil('chatku-notif')!=='mati');
   Object.keys(semuaGrup()).forEach(pantau);
   const q=new URLSearchParams(location.search);
   const diundang=(q.get('teman')||'').toUpperCase(), ajakan=(q.get('grup')||'').toUpperCase(), aktifGrup=ambil('chatku-aktif-grup');
