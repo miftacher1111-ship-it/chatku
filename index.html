@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{--u:#5b4be1;--u2:#8e5cf7;--bg:#f2f1fa;--kartu:#fff;--teks:#1f1d2e;--redup:#77748c;--garis:#e4e2f0}
-@media(prefers-color-scheme:dark){:root{--bg:#14131c;--kartu:#211f2e;--teks:#eeecf8;--redup:#9d99b5;--garis:#322f45}}
+:root[data-mode=gelap]{--bg:#14131c;--kartu:#211f2e;--teks:#eeecf8;--redup:#9d99b5;--garis:#322f45;color-scheme:dark}
 *{box-sizing:border-box;margin:0;padding:0}
 [hidden]{display:none!important}
 body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--teks);height:100vh;height:100dvh;display:flex;justify-content:center}
@@ -108,6 +108,19 @@ h3{font-size:16px}
 .av,#avatar{overflow:hidden}.av img,#avatar img{width:100%;height:100%;object-fit:cover}
 .profil{display:flex;align-items:center;gap:10px;justify-content:center}
 .teman .av{width:46px;height:46px}
+#mode{display:flex;gap:8px}#mode button{padding:8px 12px;border-radius:18px;background:#ffffff1f;color:#fff;font-size:13px;border:2px solid transparent}#mode button.pilih{border-color:#fff}
+.msg{touch-action:pan-y;user-select:none;-webkit-user-select:none;position:relative}
+.kutip{display:block;border-left:3px solid var(--u2);background:#8883;border-radius:8px;padding:4px 8px;margin-bottom:5px;font-size:12px;cursor:pointer}
+.saya .kutip{border-left-color:#fff}.kutip b,.pengirim{display:block;font-size:12px}
+.pengirim{color:var(--u2);font-weight:700;margin-bottom:2px}
+.msg.sorot{outline:3px solid var(--u2)}
+#balasan{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--kartu);border-top:1px solid var(--garis);font-size:13px}
+#balasan span{flex:1;min-width:0;border-left:3px solid var(--u2);padding-left:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lapis input{max-width:260px}.lapis .btn{min-width:200px}
+#infoGrup .btn,#menuGrup .btn.polos{background:#ffffff26}
+#kodeGrup{font-size:28px;font-weight:800;letter-spacing:3px}
+#chat header .info{cursor:pointer}
+.kepala{display:flex;justify-content:space-between;align-items:center}
 </style>
 </head>
 <body>
@@ -138,7 +151,7 @@ h3{font-size:16px}
       <input id="teman" placeholder="Kode teman" maxlength="6" autocomplete="off" autocapitalize="characters">
       <button class="btn grad" id="sambung" disabled>Chat</button>
     </div>
-    <h3>📥 Pesan masuk</h3>
+    <div class="kepala"><h3>📥 Pesan masuk</h3><button class="mini" id="bukaGrup">👥 Grup</button></div>
     <div id="daftar"></div>
     <p class="kecil" id="kosong">Belum ada pesan. Undang temanmu dulu.</p>
     <p class="kecil" id="status">Menghubungkan ke server…</p>
@@ -155,6 +168,7 @@ h3{font-size:16px}
     <div id="pesan"></div>
     <div id="emoji" hidden></div>
     <div id="stiker" hidden></div>
+    <div id="balasan" hidden><span></span><button id="batalBalas" aria-label="Batal balas">✖</button></div>
     <footer>
       <button class="ikon" id="bukaEmoji" aria-label="Emotikon">😊</button>
       <button class="ikon" id="bukaStiker" aria-label="Stiker">🏷️</button>
@@ -176,11 +190,23 @@ h3{font-size:16px}
   </div>
 </div>
 <audio id="suara" autoplay></audio>
-<div class="lapis" id="tema" hidden><h2>Tema chat</h2><div id="pilihan"></div><button class="btn" id="tutupTema">Tutup</button></div>
+<div class="lapis" id="tema" hidden><h2>Tema chat</h2><div id="mode"><button data-m="terang">☀️ Terang</button><button data-m="gelap">🌙 Gelap</button><button data-m="hp">📱 Ikut HP</button></div><div id="pilihan"></div><button class="btn" id="tutupTema">Tutup</button></div>
 <div class="lapis" id="kunci" hidden>
   <div class="logo grad">🔒</div><h2 id="judulPin"></h2>
   <input id="isiPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 angka">
   <button class="btn grad" id="okPin">Lanjut</button><button class="btn" id="batalPin">Batal</button>
+</div>
+<div class="lapis" id="menuGrup" hidden>
+  <h2>👥 Grup</h2>
+  <input id="namaGrup" placeholder="Nama grup baru" maxlength="30"><button class="btn grad" id="buatGrup">Buat grup</button>
+  <input id="gabungKode" placeholder="Kode grup (8 huruf)" maxlength="8" autocapitalize="characters"><button class="btn grad" id="gabungGrup">Gabung</button>
+  <button class="btn polos" id="tutupGrup">Batal</button>
+</div>
+<div class="lapis" id="infoGrup" hidden>
+  <h2 id="judulGrup"></h2><span>Kode grup</span><div id="kodeGrup"></div>
+  <button class="btn" id="undangGrup">🔗 Undang anggota</button>
+  <button class="btn merah" id="keluarGrup">Keluar dari grup</button>
+  <button class="btn" id="tutupInfo">Tutup</button>
 </div>
 <div class="lapis" id="zoom" hidden><img alt="Gambar diperbesar"></div>
 <div id="toast" hidden></div>
@@ -208,16 +234,24 @@ function buatKode(){
 const jalur=k=>'chat/'+[kode,k].sort().join('/');
 
 /* tema */
-const TERANG={bg:'',kartu:'',teks:'',redup:'',garis:''};
-const TEMA={Ungu:{u:'#5b4be1',u2:'#8e5cf7'},Laut:{u:'#0369a1',u2:'#0e96b5'},Daun:{u:'#0f766e',u2:'#2e9e5b'},Sakura:{u:'#c02668',u2:'#e85d9a'},Senja:{u:'#c2410c',u2:'#d9700f'},
-  Malam:{u:'#3730a3',u2:'#5b4be1',bg:'#0f0e17',kartu:'#1d1b2b',teks:'#eeecf8',redup:'#9d99b5',garis:'#322f45'}};
+const TEMA={Ungu:{u:'#5b4be1',u2:'#8e5cf7'},Laut:{u:'#0369a1',u2:'#0e96b5'},Daun:{u:'#0f766e',u2:'#2e9e5b'},Sakura:{u:'#c02668',u2:'#e85d9a'},Senja:{u:'#c2410c',u2:'#d9700f'}};
+const gelapHp=matchMedia('(prefers-color-scheme:dark)');
+function pakaiMode(m){
+  if(!['terang','gelap','hp'].includes(m)) m='hp';
+  simpan('chatku-mode',m);
+  document.documentElement.dataset.mode=m==='hp'?(gelapHp.matches?'gelap':'terang'):m;
+  document.querySelectorAll('#mode button').forEach(b=>b.classList.toggle('pilih',b.dataset.m===m));
+}
 function pakaiTema(n){
+  if(n==='Malam'){ simpan('chatku-mode','gelap'); pakaiMode('gelap'); }
   if(!TEMA[n]) n='Ungu';
-  const t=Object.assign({},TERANG,TEMA[n]), s=document.documentElement.style;
-  for(const k in t) t[k]?s.setProperty('--'+k,t[k]):s.removeProperty('--'+k);
-  s.setProperty('--pola',t.u2+'33'); simpan('chatku-tema',n);
+  const t=TEMA[n], s=document.documentElement.style;
+  s.setProperty('--u',t.u); s.setProperty('--u2',t.u2); s.setProperty('--pola',t.u2+'33'); simpan('chatku-tema',n);
   [...$('pilihan').children].forEach(b=>b.classList.toggle('pilih',b.textContent===n));
 }
+document.querySelectorAll('#mode button').forEach(b=>b.onclick=()=>pakaiMode(b.dataset.m));
+gelapHp.addEventListener('change',()=>pakaiMode(ambil('chatku-mode')));
+pakaiMode(ambil('chatku-mode'));
 for(const n in TEMA){
   const b=document.createElement('button'); b.textContent=n;
   b.style.background=`linear-gradient(135deg,${TEMA[n].u},${TEMA[n].u2})`; b.onclick=()=>pakaiTema(n); $('pilihan').append(b);
@@ -328,46 +362,47 @@ fotoKu();
 function kontak(){ try{ return JSON.parse(ambil('chatku-daftar'))||{}; }catch(e){ return {}; } }
 function catatTeman(k,isi){ const d=kontak(); d[k]=Object.assign({nama:'Teman',waktu:0,dibaca:0},d[k],isi); simpan('chatku-daftar',JSON.stringify(d)); gambarDaftar(); }
 function gambarDaftar(){
-  const d=Object.entries(kontak()).sort((a,b)=>b[1].waktu-a[1].waktu);
+  const d=[...Object.entries(kontak()),...Object.entries(semuaGrup()).map(([k,v])=>[k,{...v,grup:true}])].sort((a,b)=>b[1].waktu-a[1].waktu);
   $('kosong').hidden=!!d.length; $('daftar').textContent='';
   d.forEach(([k,v])=>{
     const el=(t,c,x)=>{ const e=document.createElement(t); if(c) e.className=c; if(x) e.textContent=x; return e; };
     const b=el('button','teman'), isi=el('span','isi');
-    isi.append(el('b','',v.nama),el('small','',v.cuplikan||'Kode '+k));
-    const av=el('span','av grad'); pasangFoto(av,v.nama,v.foto); b.append(av,isi);
+    isi.append(el('b','',v.nama),el('small','',v.cuplikan||(v.grup?'Grup baru':'Kode '+k)));
+    const av=el('span','av grad'); if(v.grup) av.textContent='👥'; else pasangFoto(av,v.nama,v.foto); b.append(av,isi);
     if(v.waktu>v.dibaca) b.append(el('span','titik'));
-    b.onclick=()=>hubungi(k); $('daftar').append(b);
+    b.onclick=()=>v.grup?bukaRuang(k):hubungi(k); $('daftar').append(b);
   });
 }
 function judul(){ $('lawan').textContent=namaLawan; pasangFoto($('avatar'),namaLawan,kontak()[teman]?.foto); }
 const ringkas=(j,i)=>j==='teks'?String(i).slice(0,60):({gambar:'📷 Gambar',audio:'🎤 Pesan suara',stiker:'🏷️ Stiker'}[j]||'');
 function aktif(ya){ ['telepon','bukaEmoji','bukaStiker','bukaGambar','teks','rekam','kirim'].forEach(i=>$(i).disabled=!ya); }
-function tutupChat(){
-  stopRekam(); berhentiKetik(); dengarKetik?.off(); dengarTanda?.off(); dengar?.off(); dengarOnline?.off(); teman=''; simpan('chatku-teman','');
-  $('chat').hidden=true; $('masuk').hidden=false; gambarDaftar();
+function lepas(){
+  stopRekam(); berhentiKetik(); batalBalas(); dengarKetik?.off(); dengarTanda?.off(); dengar?.off(); dengarOnline?.off();
+  teman=''; grup=''; simpan('chatku-teman',''); simpan('chatku-aktif-grup','');
+  tanda={}; pesanMasukAkhir=0; $('pesan').textContent=''; $('telepon').hidden=false;
 }
+function tutupChat(){ lepas(); $('chat').hidden=true; $('masuk').hidden=false; gambarDaftar(); }
 async function hubungi(k){
   if(!siap) return toast('Tunggu, masih menyambung ke server');
   let data;
   try{ data=(await db.ref('kode/'+k).once('value')).val(); }catch(e){ return toast('Gagal memeriksa kode'); }
-  if(!data){ teman=''; simpan('chatku-teman',''); $('chat').hidden=true; $('masuk').hidden=false; return toast('Kode tidak ditemukan'); }
-  stopRekam(); berhentiKetik(); dengarKetik?.off(); dengarTanda?.off(); dengar?.off(); dengarOnline?.off();
+  if(!data){ tutupChat(); return toast('Kode tidak ditemukan'); }
+  lepas();
   teman=k; simpan('chatku-teman',k); namaLawan=data.nama||kontak()[k]?.nama||'Teman';
   catatTeman(k,{nama:namaLawan,foto:data.foto||'',dibaca:Date.now()});
-  $('masuk').hidden=true; $('chat').hidden=false; $('pesan').textContent=''; online=mengetik=false; statusTeman(); judul(); aktif(true);
+  $('masuk').hidden=true; $('chat').hidden=false; online=mengetik=false; statusTeman(); judul(); aktif(true);
   dengarOnline=db.ref('online/'+k);
   dengarOnline.on('value',s=>{ online=!!s.val(); statusTeman(); });
   dengarKetik=db.ref('ketik/'+kode+'/'+k);
   dengarKetik.on('value',s=>{ mengetik=!!s.val(); statusTeman(); },()=>{});
   dengar=db.ref(jalur(k)).limitToLast(50);
   dengar.on('child_added',s=>{
-    const m=s.val(), saya=m.dari===kode; tampil(m.jenis,m.isi,saya,m.waktu,s.key);
+    const m=s.val(), saya=m.dari===kode; tampil(m.jenis,m.isi,saya,m.waktu,s.key,m.balas);
     if(!saya){ pesanMasukAkhir=Math.max(pesanMasukAkhir,m.waktu); tandaiBaca(); }
     const lama=kontak()[k]; const w=Math.max(lama?.waktu||0,m.waktu);
     catatTeman(k,{waktu:w,dibaca:document.hidden?lama?.dibaca||0:Math.max(w,Date.now()),cuplikan:ringkas(m.jenis,m.isi)});
   },()=>toast('Tidak bisa membaca pesan. Cek aturan database.'));
   dengar.on('child_changed',s=>{ const el=$('pesan').querySelector('[data-id="'+s.key+'"]'); if(el){ el.dataset.w=s.val().waktu; centang(); } });
-  tanda={}; pesanMasukAkhir=0;
   dengarTanda=db.ref('tanda/'+kode+'/'+k);
   dengarTanda.on('value',s=>{ tanda=s.val()||{}; centang(); },()=>{});
 }
@@ -384,18 +419,121 @@ function centang(){
 function tandai(k,isi){ db.ref('tanda/'+k+'/'+kode).update(isi).catch(()=>{}); }
 function tandaiBaca(){ if(teman&&pesanMasukAkhir&&!document.hidden&&$('kunci').hidden) tandai(teman,{baca:pesanMasukAkhir,terima:pesanMasukAkhir}); }
 async function kirim(jenis,isi){
-  if(!teman) return;
-  const k=teman;
+  const g=grup, k=teman; if(!g&&!k) return;
+  const balas=balasan; batalBalas();
+  const waktu=firebase.database.ServerValue.TIMESTAMP;
   try{
-    const baru=db.ref(jalur(k)).push(); menunggu.add(baru.key);
-    await baru.set({dari:kode,jenis,isi,waktu:firebase.database.ServerValue.TIMESTAMP});
+    const baru=db.ref(g?'gchat/'+g:jalur(k)).push(); menunggu.add(baru.key);
+    await baru.set({dari:kode,jenis,isi,waktu,...(balas&&{balas}),...(g&&{nama:namaSaya()})});
     menunggu.delete(baru.key); centang();
-    await db.ref('masuk/'+k+'/'+kode).set({nama:namaSaya(),cuplikan:ringkas(jenis,isi),waktu:firebase.database.ServerValue.TIMESTAMP});
-  }catch(e){ toast('Pesan gagal dikirim'); }
+    const ringkasan={nama:namaSaya(),cuplikan:ringkas(jenis,isi),waktu};
+    if(g) await db.ref('grup/'+g+'/akhir').set({dari:kode,...ringkasan});
+    else await db.ref('masuk/'+k+'/'+kode).set(ringkasan);
+  }catch(e){ toast('Pesan gagal dikirim. Cek aturan database.'); }
+}
+
+/* balas dengan menggeser pesan */
+let balasan=null, geser=null;
+function batalBalas(){ balasan=null; $('balasan').hidden=true; }
+$('batalBalas').onclick=batalBalas;
+function pilihBalas(m){
+  balasan={id:m.dataset.id,dari:m.dataset.dari,nama:m.dataset.nama,teks:m.dataset.ringkas};
+  $('balasan').firstElementChild.textContent='↩️ '+(balasan.dari===kode?'Kamu':balasan.nama)+': '+balasan.teks;
+  $('balasan').hidden=false; $('teks').focus();
+}
+$('pesan').addEventListener('pointerdown',e=>{
+  const m=e.target.closest('.msg'); if(!m||e.target.tagName==='AUDIO') return;
+  geser={m,x:e.clientX,y:e.clientY,d:0};
+});
+addEventListener('pointermove',e=>{
+  if(!geser) return;
+  const dx=e.clientX-geser.x, dy=e.clientY-geser.y;
+  geser.d=dx>0&&dx>Math.abs(dy)?Math.min(dx,80):0;
+  geser.m.style.translate=geser.d+'px';
+});
+function lepasGeser(batal){
+  if(!geser) return;
+  const {m,d}=geser; geser=null; m.style.translate='';
+  if(!batal&&d>50){ pilihBalas(m); navigator.vibrate?.(30); }
+}
+addEventListener('pointerup',()=>lepasGeser(false));
+addEventListener('pointercancel',()=>lepasGeser(true));
+
+/* grup */
+let grup='';
+const dipantau={};
+const jalurAnggota=g=>'grup/'+g+'/anggota/'+uid;
+function semuaGrup(){ try{ return JSON.parse(ambil('chatku-grup'))||{}; }catch(e){ return {}; } }
+function catatGrup(g,isi){ const d=semuaGrup(); d[g]=Object.assign({nama:'Grup',waktu:0,dibaca:0},d[g],isi); simpan('chatku-grup',JSON.stringify(d)); gambarDaftar(); }
+function pantau(g){
+  if(dipantau[g]) return;
+  const awal=Date.now(), r=dipantau[g]=db.ref('grup/'+g+'/akhir');
+  r.on('value',s=>{
+    const v=s.val(); if(!v) return;
+    const dilihat=grup===g&&!document.hidden;
+    catatGrup(g,{waktu:v.waktu,cuplikan:v.nama+': '+v.cuplikan,...((dilihat||v.dari===kode)&&{dibaca:v.waktu})});
+    if(v.dari!==kode&&v.waktu>awal&&!dilihat){
+      const nama=semuaGrup()[g].nama, isi=ambil('chatku-pin')?'Pesan baru':v.nama+': '+v.cuplikan;
+      if(document.hidden) beritahu(nama,isi); else toast(nama+' • '+isi);
+    }
+  },()=>{});
+}
+function bukaRuang(g){
+  if(!siap) return toast('Tunggu, masih menyambung ke server');
+  const info=semuaGrup()[g]; if(!info) return;
+  lepas(); grup=g; simpan('chatku-aktif-grup',g);
+  catatGrup(g,{dibaca:Date.now()}); pantau(g);
+  $('masuk').hidden=true; $('chat').hidden=false; aktif(true); $('telepon').hidden=true;
+  $('lawan').textContent=info.nama; $('avatar').textContent='👥'; $('ket').textContent='Grup · ketuk untuk info';
+  dengar=db.ref('gchat/'+g).limitToLast(50);
+  dengar.on('child_added',s=>{
+    const m=s.val(); tampil(m.jenis,m.isi,m.dari===kode,m.waktu,s.key,m.balas,{dari:m.dari,nama:String(m.nama||'Teman')});
+  },()=>toast('Tidak bisa membaca grup. Cek aturan database.'));
+}
+async function gabung(g){
+  if(!siap) return toast('Tunggu, masih menyambung ke server');
+  if(!/^[A-Z0-9]{8}$/.test(g)) return toast('Kode grup harus 8 karakter');
+  try{
+    const info=(await db.ref('grup/'+g+'/info').once('value')).val();
+    if(!info) return toast('Grup tidak ditemukan');
+    await db.ref(jalurAnggota(g)).set(kode);
+    catatGrup(g,{nama:String(info.nama),waktu:semuaGrup()[g]?.waktu||Date.now()});
+    $('menuGrup').hidden=true; bukaRuang(g);
+  }catch(e){ toast('Gagal gabung grup. Cek aturan database.'); }
+}
+$('bukaGrup').onclick=()=>$('menuGrup').hidden=false;
+$('tutupGrup').onclick=()=>$('menuGrup').hidden=true;
+$('gabungGrup').onclick=()=>gabung($('gabungKode').value.trim().toUpperCase());
+$('buatGrup').onclick=async()=>{
+  const nama=$('namaGrup').value.trim(); if(!nama) return toast('Isi nama grup');
+  if(!siap) return toast('Tunggu, masih menyambung ke server');
+  const g=(buatKode()+buatKode()).slice(0,8);
+  try{
+    await db.ref('grup/'+g+'/info').set({nama});
+    $('namaGrup').value=''; await gabung(g);
+  }catch(e){ toast('Gagal membuat grup. Cek aturan database.'); }
+};
+document.querySelector('#chat header .info').onclick=()=>{
+  if(!grup) return;
+  $('judulGrup').textContent=semuaGrup()[grup].nama; $('kodeGrup').textContent=grup; $('infoGrup').hidden=false;
+};
+$('tutupInfo').onclick=()=>$('infoGrup').hidden=true;
+$('undangGrup').onclick=()=>bagikan(location.origin+location.pathname+'?grup='+grup,namaSaya()+' mengajakmu ke grup Chatku. Kode grup: '+grup);
+$('keluarGrup').onclick=async()=>{
+  const g=grup; if(!confirm('Keluar dari grup ini?')) return;
+  $('infoGrup').hidden=true; dipantau[g]?.off(); delete dipantau[g]; tutupChat();
+  try{ await db.ref(jalurAnggota(g)).remove(); }catch(e){}
+  const d=semuaGrup(); delete d[g]; simpan('chatku-grup',JSON.stringify(d)); gambarDaftar();
+};
+async function bagikan(link,text){
+  try{
+    if(navigator.share) await navigator.share({title:'Chatku',text,url:link});
+    else { await navigator.clipboard.writeText(text+'\n'+link); toast('Undangan disalin, kirim ke temanmu'); }
+  }catch(e){ if(e.name!=='AbortError') prompt('Salin link ini:',link); }
 }
 
 /* tampilan pesan */
-function tampil(jenis,isi,saya,waktu,id){
+function tampil(jenis,isi,saya,waktu,id,balas,pengirim){
   const m=document.createElement('div');
   m.className='msg'+(saya?' saya grad':'');
   if(jenis==='teks') m.textContent=isi;
@@ -407,6 +545,18 @@ function tampil(jenis,isi,saya,waktu,id){
   } else if(jenis==='stiker' && STIKER[isi]){
     m.className='msg stiker'+(saya?' kanan':''); m.append(buatStiker(isi));
   } else return;
+  const el=(t,c,x)=>{ const e=document.createElement(t); e.className=c; e.textContent=x; return e; };
+  if(balas){
+    const q=el('span','kutip',String(balas.teks||''));
+    q.prepend(el('b','',balas.dari===kode?'Kamu':String(balas.nama||'Teman')));
+    q.onclick=()=>{ const a=$('pesan').querySelector('[data-id="'+CSS.escape(String(balas.id))+'"]'); if(!a) return toast('Pesan lama tidak termuat');
+      a.scrollIntoView({block:'center'}); a.classList.add('sorot'); setTimeout(()=>a.classList.remove('sorot'),1200); };
+    m.prepend(q);
+  }
+  if(pengirim&&!saya) m.prepend(el('span','pengirim',pengirim.nama));
+  m.dataset.dari=pengirim?pengirim.dari:saya?kode:teman;
+  m.dataset.nama=pengirim?pengirim.nama:saya?namaSaya():namaLawan;
+  m.dataset.ringkas=ringkas(jenis,isi);
   const w=document.createElement('time');
   w.textContent=new Date(waktu).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
   m.append(w); m.dataset.id=id; m.dataset.w=waktu;
@@ -434,13 +584,13 @@ $('bukaStiker').onclick=()=>{ $('emoji').hidden=true; $('stiker').hidden=!$('sti
 $('bukaGambar').onclick=()=>$('berkas').click();
 $('berkas').onchange=()=>{
   const f=$('berkas').files[0]; $('berkas').value=''; if(!f) return;
-  const url=URL.createObjectURL(f), g=new Image(), tujuan=teman;
+  const url=URL.createObjectURL(f), g=new Image(), tujuan=teman+grup;
   g.onload=()=>{
     const s=Math.min(1,1024/Math.max(g.width,g.height)), c=document.createElement('canvas');
     c.width=g.width*s; c.height=g.height*s;
     const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(g,0,0,c.width,c.height);
     URL.revokeObjectURL(url);
-    if(tujuan===teman) kirim('gambar',c.toDataURL('image/jpeg',.65));
+    if(tujuan===teman+grup) kirim('gambar',c.toDataURL('image/jpeg',.65));
   };
   g.onerror=()=>toast('Gambar tidak bisa dibuka');
   g.src=url;
@@ -455,17 +605,17 @@ function stopRekam(){ if(perekam?.state==='recording') perekam.stop(); }
 $('rekam').onclick=async()=>{
   if(perekam?.state==='recording') return stopRekam();
   if(mintaMic||panggil||masukCall) return;
-  const tujuan=teman;
+  const tujuan=teman+grup;
   mintaMic=true; const s=await mic(); mintaMic=false;
   if(!s) return;
-  if(!window.MediaRecorder||tujuan!==teman){ s.getTracks().forEach(t=>t.stop()); return toast('Tidak bisa merekam, coba lagi'); }
+  if(!window.MediaRecorder||tujuan!==teman+grup){ s.getTracks().forEach(t=>t.stop()); return toast('Tidak bisa merekam, coba lagi'); }
   const potongan=[];
   perekam=new MediaRecorder(s,{audioBitsPerSecond:24000});
   perekam.ondataavailable=e=>potongan.push(e.data);
   perekam.onstop=async()=>{
     clearTimeout(batasRekam); s.getTracks().forEach(t=>t.stop()); $('rekam').classList.remove('aktif');
     const data=await kedata(new Blob(potongan,{type:perekam.mimeType.split(';')[0]}));
-    if(tujuan!==teman) return toast('Pesan suara tidak terkirim');
+    if(tujuan!==teman+grup) return toast('Pesan suara tidak terkirim');
     if(data.length>1400000) return toast('Rekaman terlalu panjang');
     kirim('audio',data);
   };
@@ -584,10 +734,13 @@ async function mulai(){
   db.ref('masuk/'+kode).on('child_added',masuk); db.ref('masuk/'+kode).on('child_changed',masuk);
   db.ref('tutup/'+kode).on('value',s=>{ const v=s.val(); if(v&&v.waktu>awal-2000&&v.dari===lawanTelp) akhiriTelp(); });
   mulaiPeer();
-  const diundang=(new URLSearchParams(location.search).get('teman')||'').toUpperCase();
-  if(diundang) history.replaceState(null,'',location.pathname);
-  const tuju=/^[A-Z0-9]{6}$/.test(diundang)&&diundang!==kode?diundang:teman;
-  if(tuju) hubungi(tuju);
+  Object.keys(semuaGrup()).forEach(pantau);
+  const q=new URLSearchParams(location.search);
+  const diundang=(q.get('teman')||'').toUpperCase(), ajakan=(q.get('grup')||'').toUpperCase(), aktifGrup=ambil('chatku-aktif-grup');
+  if(diundang||ajakan) history.replaceState(null,'',location.pathname);
+  if(ajakan) return gabung(ajakan);
+  if(/^[A-Z0-9]{6}$/.test(diundang)&&diundang!==kode) return hubungi(diundang);
+  if(aktifGrup) bukaRuang(aktifGrup); else if(teman) hubungi(teman);
 }
 gambarDaftar();
 mulai();
